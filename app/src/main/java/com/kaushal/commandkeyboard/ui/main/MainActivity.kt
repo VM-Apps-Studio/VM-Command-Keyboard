@@ -46,7 +46,6 @@ import com.kaushal.commandkeyboard.domain.ListFilter
 import com.kaushal.commandkeyboard.domain.SortOrder
 import com.kaushal.commandkeyboard.ime.KeyboardStatus
 import com.kaushal.commandkeyboard.ui.about.AboutActivity
-import com.kaushal.commandkeyboard.ui.categories.CategoriesActivity
 import com.kaushal.commandkeyboard.ui.common.BaseActivity
 import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.ItemActions
@@ -124,7 +123,7 @@ class MainActivity : BaseActivity() {
         nav = BottomNavigationView(this).apply {
             menu.add(0, TAB_HOME, 0, R.string.tab_home).setIcon(R.drawable.ic_home)
             menu.add(0, TAB_LIBRARY, 1, R.string.tab_library).setIcon(R.drawable.ic_list)
-            menu.add(0, TAB_CATEGORIES, 2, R.string.screen_categories).setIcon(R.drawable.ic_settings)
+            menu.add(0, TAB_CATEGORIES, 2, R.string.screen_categories).setIcon(R.drawable.ic_category)
             setOnItemSelectedListener { applyTab(it.itemId); true }
             labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
             itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary_container))
@@ -192,13 +191,12 @@ class MainActivity : BaseActivity() {
     private fun buildMenu() {
         val m: Menu = toolbar.menu
         m.add(0, 1, 0, R.string.screen_settings).setIcon(R.drawable.ic_settings).setShowAsAction(android.view.MenuItem.SHOW_AS_ACTION_NEVER)
-        m.add(0, 2, 1, R.string.screen_categories)
         m.add(0, 3, 2, R.string.screen_import_export)
         m.add(0, 4, 3, R.string.screen_keyboard_setup)
         m.add(0, 5, 4, R.string.screen_about)
         toolbar.setOnMenuItemClickListener {
             val target = when (it.itemId) {
-                1 -> SettingsActivity::class.java; 2 -> CategoriesActivity::class.java
+                1 -> SettingsActivity::class.java
                 3 -> ImportExportActivity::class.java; 4 -> OnboardingActivity::class.java
                 else -> AboutActivity::class.java
             }
@@ -491,6 +489,19 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private fun askChangeCategory(row: ItemRow) {
+        val lib = (vm.view.value.state as? LoadState.Ready)?.library ?: return
+        val targets = lib.categories.filter { it.isActive && it.id != row.item.categoryId }
+        if (targets.isEmpty()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.action_change_category)
+            .setItems(targets.map { it.name }.toTypedArray()) { _, which ->
+                lifecycleScope.launch { ckApp.library.setItemCategory(row.item.id, targets[which].id) }
+            }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
     private fun confirmOrUngroup(row: ItemRow) {
         val stateReady = vm.view.value.state as? LoadState.Ready ?: return
         val allOrdered = stateReady.library.items
@@ -540,6 +551,7 @@ class MainActivity : BaseActivity() {
             else menu.add(0, 6, 1, R.string.action_ungroup)
             menu.add(0, 2, 2, R.string.action_duplicate)
             menu.add(0, 3, 3, R.string.action_copy_content)
+            menu.add(0, 8, 2, R.string.action_change_category)
             menu.add(0, 4, 4, R.string.action_preview)
             menu.add(0, 5, 5, R.string.action_delete)
             setOnMenuItemClickListener {
@@ -550,6 +562,7 @@ class MainActivity : BaseActivity() {
                     4 -> startActivity(Intent(this@MainActivity, PreviewActivity::class.java).putExtra(PreviewActivity.EXTRA_ID, row.item.id))
                     5 -> actions.delete(row.item)
                     6 -> confirmOrUngroup(row)
+                    8 -> askChangeCategory(row)
                     7 -> lifecycleScope.launch { ckApp.library.setItemPinned(row.item.id, !row.item.isPinned) }
                 }
                 true
@@ -778,6 +791,7 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private var highlightCategoryId = -1L
     private var catDragList = mutableListOf<CategoryEntity>()
     private var isCatDragging = false
 
@@ -788,47 +802,57 @@ class MainActivity : BaseActivity() {
         categoriesContainer.addView(text(this, R.string.categories_help, TextRole.SMALL), lp().margins(this, bottom = 8))
 
         catDragList = lib.categories.toMutableList()
-        val catAdapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        val catAdapter = object : RecyclerView.Adapter<CatRowHolder>() {
             override fun getItemCount(): Int = catDragList.size
-            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-                val info = vertical(this@MainActivity).apply {
-                    addView(text(this@MainActivity, "", TextRole.TITLE))
-                    addView(text(this@MainActivity, "", TextRole.SMALL))
+            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): CatRowHolder {
+                val title = text(this@MainActivity, "", TextRole.TITLE)
+                val sub = text(this@MainActivity, "", TextRole.SMALL)
+                val info = vertical(this@MainActivity).apply { addView(title); addView(sub) }
+                val more = ItemAdapter.iconButton(this@MainActivity, R.drawable.ic_more_vert).apply {
+                    contentDescription = getString(R.string.action_more)
+                    imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_on_surface_variant))
                 }
-                val rowActions = horizontal(this@MainActivity).apply {
-                    addView(button(this@MainActivity, R.string.action_open, ButtonStyle.TEXT) {})
-                    addView(button(this@MainActivity, R.string.action_rename, ButtonStyle.TEXT) {})
-                    addView(button(this@MainActivity, R.string.action_deactivate, ButtonStyle.TEXT) {})
+                val row = horizontal(this@MainActivity).apply {
+                    gravity = Gravity.CENTER_VERTICAL
+                    minimumHeight = dp(60)
+                    setPadding(dp(16), dp(6), dp(4), dp(6))
+                    addView(info, lp(0, -2, 1f))
+                    addView(more)
                 }
-                val col = vertical(this@MainActivity).apply {
-                    setPadding(dp(16), dp(10), dp(12), dp(6))
-                    addView(info)
-                    addView(rowActions)
+                val cView = card(this@MainActivity, row).apply {
+                    layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(6)) }
+                    isClickable = true
                 }
-                val cView = card(this@MainActivity, col).apply {
-                    layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) }
-                }
-                return object : RecyclerView.ViewHolder(cView) {}
+                return CatRowHolder(cView, title, sub, more)
             }
-            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            override fun onBindViewHolder(h: CatRowHolder, position: Int) {
                 val c = catDragList[position]
-                val cardV = holder.itemView as com.google.android.material.card.MaterialCardView
-                val col = cardV.getChildAt(0) as LinearLayout
-                val info = col.getChildAt(0) as LinearLayout
-                val rowActions = col.getChildAt(1) as LinearLayout
-                val titleTv = info.getChildAt(0) as TextView
-                val subTv = info.getChildAt(1) as TextView
-                titleTv.text = c.name
+                h.title.text = c.name
                 val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
-                subTv.text = getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status
-
-                (rowActions.getChildAt(0) as android.widget.Button).setOnClickListener {
+                h.sub.text = getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status
+                val fresh = c.id == highlightCategoryId
+                h.root.strokeWidth = if (fresh) dp(4) else dp(1)
+                h.root.strokeColor = color(if (fresh) R.color.ck_primary else R.color.ck_surface_variant)
+                h.root.setCardBackgroundColor(color(if (fresh) R.color.ck_primary_container else R.color.ck_surface))
+                val open = {
                     vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
                 }
-                (rowActions.getChildAt(1) as android.widget.Button).setOnClickListener { askCategoryName(c) }
-                val toggleB = rowActions.getChildAt(2) as android.widget.Button
-                toggleB.setText(if (c.isActive) R.string.action_deactivate else R.string.action_activate)
-                toggleB.setOnClickListener { lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) } }
+                h.root.setOnClickListener { open() }
+                h.more.setOnClickListener { anchor ->
+                    PopupMenu(this@MainActivity, anchor).apply {
+                        menu.add(0, 1, 0, R.string.action_open)
+                        menu.add(0, 2, 1, R.string.action_rename)
+                        menu.add(0, 3, 2, if (c.isActive) R.string.action_deactivate else R.string.action_activate)
+                        setOnMenuItemClickListener {
+                            when (it.itemId) {
+                                1 -> open()
+                                2 -> askCategoryName(c)
+                                3 -> lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) }
+                            }
+                            true
+                        }
+                    }.show()
+                }
             }
         }
 
@@ -864,7 +888,29 @@ class MainActivity : BaseActivity() {
         }).attachToRecyclerView(catRv)
 
         categoriesContainer.addView(catRv, lp())
+
+        val freshId = highlightCategoryId
+        if (freshId > 0) {
+            val idx = catDragList.indexOfFirst { it.id == freshId }
+            if (idx >= 0) {
+                catRv.post {
+                    val v = catRv.layoutManager?.findViewByPosition(idx)
+                    if (v != null) categoriesScroll.smoothScrollTo(0, (catRv.top + v.top - dp(8)).coerceAtLeast(0))
+                }
+                catRv.postDelayed({
+                    highlightCategoryId = -1L
+                    if (catRv.isAttachedToWindow) catAdapter.notifyDataSetChanged()
+                }, 2500L)
+            }
+        }
     }
+
+    private class CatRowHolder(
+        val root: com.google.android.material.card.MaterialCardView,
+        val title: TextView,
+        val sub: TextView,
+        val more: android.widget.ImageButton
+    ) : RecyclerView.ViewHolder(root)
 
     private fun askCategoryName(existing: CategoryEntity?) {
         val et = EditText(this).apply { setText(existing?.name ?: ""); isSingleLine = true; hint = getString(R.string.field_category_name) }
@@ -876,8 +922,10 @@ class MainActivity : BaseActivity() {
             .setPositiveButton(R.string.action_save) { _, _ ->
                 lifecycleScope.launch {
                     try {
-                        if (existing == null) ckApp.library.addCategory(et.text.toString())
-                        else ckApp.library.renameCategory(existing.id, et.text.toString())
+                        if (existing == null) {
+                            highlightCategoryId = ckApp.library.addCategory(et.text.toString())
+                            (vm.view.value.state as? LoadState.Ready)?.let { renderCategoriesTab(it.library) }
+                        } else ckApp.library.renameCategory(existing.id, et.text.toString())
                     } catch (e: CategoryNameException) {
                         Snackbar.make(root, R.string.msg_action_failed, Snackbar.LENGTH_SHORT).show()
                     }

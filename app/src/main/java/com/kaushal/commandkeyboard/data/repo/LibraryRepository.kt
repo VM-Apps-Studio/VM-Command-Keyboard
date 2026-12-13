@@ -308,7 +308,9 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
 
     suspend fun setFavorite(id: Long, favorite: Boolean) { items.setFavorite(id, favorite) }
 
-    suspend fun saveOrderAndGroups(orderedItems: List<ItemEntity>) = db.withTransaction {
+    suspend fun saveOrderAndGroups(orderedItems: List<ItemEntity>) = db.withTransaction { writeOrdered(orderedItems) }
+
+    private suspend fun writeOrdered(orderedItems: List<ItemEntity>) {
         val counts = orderedItems.filter { it.groupId.isNotBlank() }.groupingBy { it.groupId }.eachCount()
         val normalized = orderedItems.mapIndexed { idx, item ->
             val validGroup = item.groupId.isNotBlank() && (counts[item.groupId] ?: 0) >= 2
@@ -341,6 +343,35 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
     suspend fun setItemPinned(id: Long, pinned: Boolean) = db.withTransaction {
         val updated = allInCustomOrder().map { if (it.id == id && it.groupId.isBlank()) it.copy(isPinned = pinned) else it }
         items.updateAll(rezone(updated, setOf(id)))
+    }
+
+    /** Moves one command to another (active) category. */
+    suspend fun setItemCategory(itemId: Long, categoryId: Long): Boolean = db.withTransaction {
+        val item = items.getById(itemId) ?: return@withTransaction false
+        val cat = cats.getById(categoryId) ?: return@withTransaction false
+        if (!cat.isActive) return@withTransaction false
+        items.update(item.copy(categoryId = categoryId, updatedAt = clock()))
+        true
+    }
+
+    /**
+     * Deletes a category. Its commands are moved to [moveToCategoryId], or deleted with it when that is null.
+     * "Other" and the last remaining category can never be deleted. Returns false when nothing was changed.
+     */
+    suspend fun deleteCategory(id: Long, moveToCategoryId: Long?): Boolean = db.withTransaction {
+        val cat = cats.getById(id) ?: return@withTransaction false
+        if (cat.name == DEFAULT_OTHER) return@withTransaction false
+        if (cats.getAll().size <= 1) return@withTransaction false
+        val inCat = items.getAll().filter { it.categoryId == id }
+        if (moveToCategoryId != null) {
+            if (moveToCategoryId == id || cats.getById(moveToCategoryId) == null) return@withTransaction false
+            if (inCat.isNotEmpty()) items.updateAll(inCat.map { it.copy(categoryId = moveToCategoryId) })
+        } else {
+            inCat.map { it.id }.chunked(500).forEach { items.deleteByIds(it) }
+        }
+        cats.deleteById(id)
+        writeOrdered(allInCustomOrder())   // a group left with one command dissolves, its pin is kept
+        true
     }
 
     suspend fun renameGroup(groupId: String, newTitle: String) = db.withTransaction {

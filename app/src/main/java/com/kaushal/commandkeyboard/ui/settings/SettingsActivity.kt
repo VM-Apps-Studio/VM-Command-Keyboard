@@ -98,7 +98,7 @@ class SettingsActivity : BaseActivity() {
         body.addView(button(this, R.string.screen_import_export, ButtonStyle.OUTLINED) {
             startActivity(Intent(this, ImportExportActivity::class.java))
         }, lp())
-        body.addView(button(this, R.string.screen_categories, ButtonStyle.OUTLINED) {
+        body.addView(button(this, R.string.manage_categories, ButtonStyle.OUTLINED) {
             startActivity(Intent(this, CategoriesActivity::class.java))
         }, lp().margins(this, top = 8))
 

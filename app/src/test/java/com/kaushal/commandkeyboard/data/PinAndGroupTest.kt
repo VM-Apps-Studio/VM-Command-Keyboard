@@ -88,4 +88,47 @@ class PinAndGroupTest {
         assertEquals("", after.first { it.id == b }.groupId)
         assertTrue(after.first { it.id == a }.isPinned)
     }
+
+    private suspend fun addIn(title: String, categoryId: Long): Long {
+        val d = ItemDraft(title, "content of $title", "COMMAND", categoryId, "", false, false, true, false, "")
+        return (repo.create(d) as SaveResult.Saved).id
+    }
+
+    @Test fun deletingACategoryCanMoveItsCommands() = runBlocking {
+        val cats = repo.getCategories()
+        val git = cats.first { it.name == "Git" }
+        val other = cats.first { it.name == "Other" }
+        val a = addIn("a", git.id)
+        assertTrue(repo.deleteCategory(git.id, other.id))
+        assertEquals(other.id, repo.getItem(a)!!.categoryId)
+        assertTrue(repo.getCategories().none { it.name == "Git" })
+    }
+
+    @Test fun deletingACategoryCanDeleteItsCommandsToo() = runBlocking {
+        val tempId = repo.addCategory("Temp")
+        val a = addIn("a", tempId)
+        val keep = add("keep")
+        assertTrue(repo.deleteCategory(tempId, null))
+        assertEquals(null, repo.getItem(a))
+        assertTrue(repo.getItem(keep) != null)
+        assertTrue(repo.getCategories().none { it.name == "Temp" })
+    }
+
+    @Test fun otherCategoryCannotBeDeleted() = runBlocking {
+        val other = repo.getCategories().first { it.name == "Other" }
+        assertFalse(repo.deleteCategory(other.id, null))
+        assertTrue(repo.getCategories().any { it.name == "Other" })
+    }
+
+    @Test fun commandMovesToAnotherActiveCategoryOnly() = runBlocking {
+        val cats = repo.getCategories()
+        val firebase = cats.first { it.name == "Firebase" }
+        val a = add("a")
+        assertTrue(repo.setItemCategory(a, firebase.id))
+        assertEquals(firebase.id, repo.getItem(a)!!.categoryId)
+        repo.setCategoryActive(firebase.id, false)
+        val termux = cats.first { it.name == "Termux" }
+        repo.setCategoryActive(termux.id, false)
+        assertFalse(repo.setItemCategory(a, termux.id))
+    }
 }

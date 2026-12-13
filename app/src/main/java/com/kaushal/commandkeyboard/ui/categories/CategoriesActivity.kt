@@ -5,7 +5,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.EditText
+import android.widget.ImageButton
 import android.widget.LinearLayout
+import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -20,6 +22,7 @@ import com.kaushal.commandkeyboard.ckApp
 import com.kaushal.commandkeyboard.data.db.CategoryEntity
 import com.kaushal.commandkeyboard.data.repo.CategoryNameException
 import com.kaushal.commandkeyboard.data.repo.Library
+import com.kaushal.commandkeyboard.data.repo.LibraryRepository
 import com.kaushal.commandkeyboard.ui.common.BaseActivity
 import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.TextRole
@@ -53,25 +56,28 @@ class CategoriesActivity : BaseActivity() {
                 addView(title)
                 addView(sub)
             }
-            val openBtn = button(ctx, R.string.action_open, ButtonStyle.TEXT) {}
-            val renameBtn = button(ctx, R.string.action_rename, ButtonStyle.TEXT) {}
-            val toggleBtn = button(ctx, R.string.action_deactivate, ButtonStyle.TEXT) {}
-            val actions = horizontal(ctx).apply {
-                addView(openBtn)
-                addView(renameBtn)
-                addView(toggleBtn)
+            val more = ImageButton(ctx).apply {
+                setImageResource(R.drawable.ic_more_vert)
+                contentDescription = ctx.getString(R.string.action_more)
+                val tv = android.util.TypedValue()
+                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+                setBackgroundResource(tv.resourceId)
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48))
             }
-            val col = vertical(ctx).apply {
-                setPadding(ctx.dp(16), ctx.dp(10), ctx.dp(12), ctx.dp(6))
-                addView(info)
-                addView(actions)
+            val row = horizontal(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minimumHeight = ctx.dp(60)
+                setPadding(ctx.dp(16), ctx.dp(6), ctx.dp(4), ctx.dp(6))
+                addView(info, lp(0, -2, 1f))
+                addView(more)
             }
-            val c = card(ctx, col).apply {
+            val c = card(ctx, row).apply {
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
-                    setMargins(0, 0, 0, ctx.dp(8))
+                    setMargins(0, 0, 0, ctx.dp(6))
                 }
+                isClickable = true
             }
-            return CatVH(c, title, sub, openBtn, renameBtn, toggleBtn)
+            return CatVH(c, title, sub, more)
         }
 
         override fun onBindViewHolder(h: CatVH, position: Int) {
@@ -81,14 +87,29 @@ class CategoriesActivity : BaseActivity() {
             val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
             val count = lib?.countIn(c.id) ?: 0
             h.sub.text = getString(R.string.count_items, formatCount(count)) + " · " + status
-            h.openBtn.setOnClickListener {
+            val open = {
                 startActivity(Intent(this@CategoriesActivity, MainActivity::class.java)
                     .putExtra(MainActivity.EXTRA_CATEGORY, c.id)
                     .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
             }
-            h.renameBtn.setOnClickListener { askName(c) }
-            h.toggleBtn.setText(if (c.isActive) R.string.action_deactivate else R.string.action_activate)
-            h.toggleBtn.setOnClickListener { toggle(c) }
+            h.root.setOnClickListener { open() }
+            h.more.setOnClickListener { anchor ->
+                PopupMenu(this@CategoriesActivity, anchor).apply {
+                    menu.add(0, 1, 0, R.string.action_open)
+                    menu.add(0, 2, 1, R.string.action_rename)
+                    menu.add(0, 3, 2, if (c.isActive) R.string.action_deactivate else R.string.action_activate)
+                    menu.add(0, 4, 3, R.string.action_delete)
+                    setOnMenuItemClickListener {
+                        when (it.itemId) {
+                            1 -> open()
+                            2 -> askName(c)
+                            3 -> toggle(c)
+                            4 -> confirmDelete(c)
+                        }
+                        true
+                    }
+                }.show()
+            }
         }
     }
 
@@ -96,9 +117,7 @@ class CategoriesActivity : BaseActivity() {
         val root: MaterialCardView,
         val title: android.widget.TextView,
         val sub: android.widget.TextView,
-        val openBtn: android.widget.Button,
-        val renameBtn: android.widget.Button,
-        val toggleBtn: android.widget.Button
+        val more: ImageButton
     ) : RecyclerView.ViewHolder(root)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -153,6 +172,64 @@ class CategoriesActivity : BaseActivity() {
                     }
                 }
             }
+        }
+    }
+
+    /** Deleting lives only here (Settings > Manage categories), never on the front screens. */
+    private fun confirmDelete(c: CategoryEntity) {
+        val lib = currentLib ?: return
+        val isOther = c.name == LibraryRepository.DEFAULT_OTHER
+        if (isOther || lib.categories.size <= 1) {
+            Snackbar.make(body, R.string.cat_cannot_delete, Snackbar.LENGTH_LONG).show()
+            return
+        }
+        val count = lib.countIn(c.id)
+        val countText = formatCount(count)
+        if (count == 0) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(getString(R.string.cat_delete_title, c.name))
+                .setMessage(R.string.cat_delete_empty_body)
+                .setNegativeButton(R.string.action_cancel, null)
+                .setPositiveButton(R.string.action_delete) { _, _ -> doDelete(c, null) }
+                .show()
+            return
+        }
+        val other = lib.categories.firstOrNull { it.name == LibraryRepository.DEFAULT_OTHER && it.id != c.id }
+        val options = mutableListOf<Pair<Int, () -> Unit>>()
+        if (other != null) options += R.string.cat_opt_move_other to { doDelete(c, other.id) }
+        options += R.string.cat_opt_move_pick to { pickTargetAndDelete(c, lib) }
+        options += R.string.cat_opt_delete_all to { confirmDeleteAll(c, countText) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.cat_delete_title, c.name))
+            .setMessage(getString(R.string.cat_delete_has_items, countText))
+            .setItems(options.map { getString(it.first) }.toTypedArray()) { _, which -> options[which].second() }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun pickTargetAndDelete(c: CategoryEntity, lib: Library) {
+        val targets = lib.categories.filter { it.id != c.id }
+        if (targets.isEmpty()) return
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.cat_pick_target)
+            .setItems(targets.map { it.name }.toTypedArray()) { _, which -> doDelete(c, targets[which].id) }
+            .setNegativeButton(R.string.action_cancel, null)
+            .show()
+    }
+
+    private fun confirmDeleteAll(c: CategoryEntity, countText: String) {
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.cat_delete_title, c.name))
+            .setMessage(getString(R.string.cat_delete_all_confirm, countText))
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_delete) { _, _ -> doDelete(c, null) }
+            .show()
+    }
+
+    private fun doDelete(c: CategoryEntity, moveTo: Long?) {
+        lifecycleScope.launch {
+            val ok = try { ckApp.library.deleteCategory(c.id, moveTo) } catch (e: Exception) { false }
+            if (!ok) Snackbar.make(body, R.string.msg_action_failed, Snackbar.LENGTH_LONG).show()
         }
     }
 
