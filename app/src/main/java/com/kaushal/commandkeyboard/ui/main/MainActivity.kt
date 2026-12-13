@@ -234,14 +234,13 @@ class MainActivity : BaseActivity() {
         sortButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             setIconResource(R.drawable.ic_sort)
             iconSize = dp(18)
-            iconPadding = dp(4)
+            iconPadding = 0; iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
             insetTop = 0; insetBottom = 0
             minHeight = dp(38); minimumHeight = dp(38)
             minWidth = 0; minimumWidth = 0
             setPadding(dp(10), 0, dp(10), 0)
             textSize = 12.5f
             isAllCaps = false
-            setText(R.string.sort_short_az)
             setOnClickListener { showSortMenu(it) }
         }
         filterRow = com.kaushal.commandkeyboard.ui.common.horizontal(this).apply {
