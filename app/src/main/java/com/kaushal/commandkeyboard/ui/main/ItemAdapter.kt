@@ -140,7 +140,7 @@ class ItemAdapter(
             val badge = text(ctx, "", TextRole.SMALL).apply {
                 setPadding(ctx.dp(8), ctx.dp(2), ctx.dp(8), ctx.dp(2))
             }
-            val pinBtn = iconButton(ctx, R.drawable.ic_favorite_border).apply {
+            val pinBtn = iconButton(ctx, android.R.drawable.btn_star_big_off).apply {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
             }
             val renameBtn = iconButton(ctx, android.R.drawable.ic_menu_edit).apply {
@@ -273,7 +273,7 @@ class ItemAdapter(
 
         h.title.text = grp.title
         h.countBadge.text = "${grp.members.size}"
-        h.pinBtn.setImageResource(if (grp.pinned) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+        h.pinBtn.setImageResource(if (grp.pinned) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off)
         h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
         h.toggleBtn.rotation = if (isCollapsed) -90f else 90f
 

@@ -604,7 +604,7 @@ class MainActivity : BaseActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setOnClickListener { askGroupRename(gid, title) }
         }
-        val pinBtn = ItemAdapter.iconButton(this, if (pinned) R.drawable.ic_favorite else R.drawable.ic_favorite_border).apply {
+        val pinBtn = ItemAdapter.iconButton(this, if (pinned) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off).apply {
             layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
             imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
             setOnClickListener { lifecycleScope.launch { ckApp.library.setGroupPinned(gid, !pinned) } }

@@ -300,4 +300,32 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
             Triple("backup project folder", "cp -r {{project}} {{project}}-backup-{{date}}", "Termux")
         )
     }
+
+    suspend fun setFavorite(id: Long, favorite: Boolean) { items.setFavorite(id, favorite) }
+
+    suspend fun saveOrderAndGroups(orderedItems: List<ItemEntity>) = db.withTransaction {
+        val counts = orderedItems.filter { it.groupId.isNotBlank() }.groupingBy { it.groupId }.eachCount()
+        val normalized = orderedItems.mapIndexed { idx, item ->
+            val validGroup = item.groupId.isNotBlank() && (counts[item.groupId] ?: 0) >= 2
+            item.copy(
+                customOrder = idx,
+                groupId = if (validGroup) item.groupId else "",
+                groupTitle = if (validGroup) item.groupTitle else "",
+                groupPinned = if (validGroup) item.groupPinned else false
+            )
+        }
+        items.updateAll(normalized)
+    }
+
+    suspend fun renameGroup(groupId: String, newTitle: String) = db.withTransaction {
+        val clean = newTitle.trim().ifEmpty { "Group" }
+        val updated = items.getAll().filter { it.groupId == groupId }.map { it.copy(groupTitle = clean) }
+        if (updated.isNotEmpty()) items.updateAll(updated)
+    }
+
+    suspend fun setGroupPinned(groupId: String, pinned: Boolean) = db.withTransaction {
+        val updated = items.getAll().filter { it.groupId == groupId }.map { it.copy(groupPinned = pinned) }
+        if (updated.isNotEmpty()) items.updateAll(updated)
+    }
+
 }
