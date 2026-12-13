@@ -449,7 +449,7 @@ class MainActivity : BaseActivity() {
         }
         val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
         MaterialAlertDialogBuilder(this)
-            .setTitle("Group Name")
+            .setTitle(getString(R.string.hint_group_name))
             .setView(box)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_save) { _, _ ->

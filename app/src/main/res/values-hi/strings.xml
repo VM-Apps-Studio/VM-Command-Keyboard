@@ -276,4 +276,5 @@
     <string name="sort_short_used">हाल का</string>
     <string name="sort_short_top">शीर्ष</string>
     <string name="sort_short_edited">संपादित</string>
+    <string name="hint_group_name">समूह का नाम</string>
 </resources>
