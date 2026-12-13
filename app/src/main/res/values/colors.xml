@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Design tokens, light theme. Defined once; values-night holds the real dark palette. -->
+<resources>
+    <color name="ck_background">#F6F6F3</color>
+    <color name="ck_surface">#FFFFFF</color>
+    <color name="ck_surface_variant">#ECECE7</color>
+    <color name="ck_on_surface">#1B1C1A</color>
+    <color name="ck_on_surface_variant">#575A54</color>
+    <color name="ck_outline">#C4C6BF</color>
+    <color name="ck_primary">#1D6B60</color>
+    <color name="ck_on_primary">#FFFFFF</color>
+    <color name="ck_primary_container">#CDE8E2</color>
+    <color name="ck_on_primary_container">#062E28</color>
+    <color name="ck_error">#B3261E</color>
+    <color name="ck_on_error">#FFFFFF</color>
+    <color name="ck_highlight">#FFE08A</color>
+    <color name="ck_on_highlight">#1B1C1A</color>
+    <!-- Keyboard -->
+    <color name="kb_background">#E3E4DF</color>
+    <color name="kb_key">#FFFFFF</color>
+    <color name="kb_key_special">#CBCDC6</color>
+    <color name="kb_key_text">#1B1C1A</color>
+    <color name="kb_field">#FFFFFF</color>
+    <color name="kb_field_focused">#CDE8E2</color>
+    <color name="ic_launcher_background">#1D6B60</color>
+</resources>

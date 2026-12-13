@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 8dp spacing scale and shared sizes. -->
+<resources>
+    <dimen name="space_1">4dp</dimen>
+    <dimen name="space_2">8dp</dimen>
+    <dimen name="space_3">12dp</dimen>
+    <dimen name="space_4">16dp</dimen>
+    <dimen name="space_6">24dp</dimen>
+    <dimen name="radius_card">12dp</dimen>
+    <dimen name="radius_key">8dp</dimen>
+    <dimen name="touch_min">48dp</dimen>
+    <dimen name="kb_key_height">46dp</dimen>
+    <dimen name="kb_list_height">232dp</dimen>
+    <dimen name="kb_list_height_typing">120dp</dimen>
+    <dimen name="kb_list_height_land">120dp</dimen>
+    <dimen name="text_body">15sp</dimen>
+    <dimen name="text_small">13sp</dimen>
+    <dimen name="text_title">16sp</dimen>
+    <dimen name="text_key">18sp</dimen>
+    <dimen name="text_key_label">13sp</dimen>
+</resources>

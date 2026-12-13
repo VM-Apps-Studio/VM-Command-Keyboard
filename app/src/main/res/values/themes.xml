@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.CK" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/ck_primary</item>
+        <item name="colorOnPrimary">@color/ck_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_on_primary_container</item>
+        <item name="colorSecondary">@color/ck_primary</item>
+        <item name="colorOnSecondary">@color/ck_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_on_primary_container</item>
+        <item name="colorSurface">@color/ck_surface</item>
+        <item name="colorOnSurface">@color/ck_on_surface</item>
+        <item name="colorSurfaceVariant">@color/ck_surface_variant</item>
+        <item name="colorOnSurfaceVariant">@color/ck_on_surface_variant</item>
+        <item name="colorSurfaceContainer">@color/ck_surface_variant</item>
+        <item name="colorSurfaceContainerLow">@color/ck_surface</item>
+        <item name="colorSurfaceContainerHigh">@color/ck_surface_variant</item>
+        <item name="colorOutline">@color/ck_outline</item>
+        <item name="colorError">@color/ck_error</item>
+        <item name="colorOnError">@color/ck_on_error</item>
+        <item name="android:colorBackground">@color/ck_background</item>
+        <item name="android:windowBackground">@color/ck_background</item>
+        <item name="android:statusBarColor">@color/ck_background</item>
+        <item name="android:navigationBarColor">@color/ck_background</item>
+    </style>
+    <style name="Theme.CK.Keyboard" parent="Theme.CK" />
+</resources>

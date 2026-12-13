@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ck_background">#121412</color>
+    <color name="ck_surface">#1B1D1B</color>
+    <color name="ck_surface_variant">#2A2C29</color>
+    <color name="ck_on_surface">#E3E3DE</color>
+    <color name="ck_on_surface_variant">#B4B7AF</color>
+    <color name="ck_outline">#4A4D46</color>
+    <color name="ck_primary">#7FD3C5</color>
+    <color name="ck_on_primary">#00382F</color>
+    <color name="ck_primary_container">#0F5148</color>
+    <color name="ck_on_primary_container">#CDE8E2</color>
+    <color name="ck_error">#F2B8B5</color>
+    <color name="ck_on_error">#601410</color>
+    <color name="ck_highlight">#7A5D00</color>
+    <color name="ck_on_highlight">#FFF4D6</color>
+    <color name="kb_background">#1A1C1A</color>
+    <color name="kb_key">#343733</color>
+    <color name="kb_key_special">#252825</color>
+    <color name="kb_key_text">#E3E3DE</color>
+    <color name="kb_field">#2A2C29</color>
+    <color name="kb_field_focused">#0F5148</color>
+    <color name="ic_launcher_background">#1D6B60</color>
+</resources>
