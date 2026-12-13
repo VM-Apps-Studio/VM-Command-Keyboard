@@ -133,7 +133,7 @@ class EditorActivity : BaseActivity() {
                 isVerticalScrollBarEnabled = true
                 overScrollMode = View.OVER_SCROLL_ALWAYS
                 setOnTouchListener { v, event ->
-                    if (v.lineCount > v.maxLines) {
+                    val tv = v as? android.widget.TextView; if (tv != null && tv.lineCount > tv.maxLines) {
                         v.parent.requestDisallowInterceptTouchEvent(true)
                         if ((event.action and android.view.MotionEvent.ACTION_MASK) == android.view.MotionEvent.ACTION_UP) {
                             v.parent.requestDisallowInterceptTouchEvent(false)
