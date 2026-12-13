@@ -116,43 +116,6 @@ class EditorActivity : BaseActivity() {
         checkType()
     }
 
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> {
-        val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
-            this.hint = getString(hint)
-            val r = dp(12).toFloat(); setBoxCornerRadii(r, r, r, r)
-        }
-        val et = TextInputEditText(til.context).apply {
-            id = View.generateViewId()
-            if (multiLine) {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                minLines = if (mono) 6 else 2
-                maxLines = if (mono) 10 else 4
-                isSingleLine = false
-                gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                isVerticalScrollBarEnabled = true
-                overScrollMode = View.OVER_SCROLL_ALWAYS
-                setOnTouchListener { v, event ->
-                    val tv = v as? android.widget.TextView; if (tv != null && tv.lineCount > tv.maxLines) {
-                        v.parent.requestDisallowInterceptTouchEvent(true)
-                        if ((event.action and android.view.MotionEvent.ACTION_MASK) == android.view.MotionEvent.ACTION_UP) {
-                            v.parent.requestDisallowInterceptTouchEvent(false)
-                        }
-                    }
-                    false
-                }
-            } else {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            }
-            if (mono) {
-                typeface = MONO
-                textSize = 13.5f
-            }
-        }
-        til.addView(et)
-        return til to et
-    }
-
     private fun section(label: Int) = text(this, label, TextRole.TITLE).also { body.addView(it, lp().margins(this, top = 16, bottom = 4)) }
 
     private fun switch(label: Int): MaterialSwitch = MaterialSwitch(this).apply {

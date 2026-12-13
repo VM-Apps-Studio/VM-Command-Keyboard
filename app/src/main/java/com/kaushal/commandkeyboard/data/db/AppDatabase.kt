@@ -15,7 +15,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun itemDao(): ItemDao
 
     companion object {
-        const val VERSION = 2
+        const val VERSION = 3
         const val NAME = "command_keyboard.db"
 
         @Volatile private var instance: AppDatabase? = null

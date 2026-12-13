@@ -2,16 +2,16 @@ package com.kaushal.commandkeyboard.ui.main
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
-import androidx.recyclerview.widget.DiffUtil
-import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
 import com.kaushal.commandkeyboard.R
@@ -31,21 +31,83 @@ import com.kaushal.commandkeyboard.ui.common.margins
 import com.kaushal.commandkeyboard.ui.common.text
 import com.kaushal.commandkeyboard.ui.common.vertical
 
+sealed class DisplayEntry {
+    abstract val stableId: String
+    data class Single(val row: ItemRow) : DisplayEntry() {
+        override val stableId = "item_${row.item.id}"
+    }
+    data class Group(
+        val groupId: String,
+        val title: String,
+        val pinned: Boolean,
+        val members: List<ItemRow>
+    ) : DisplayEntry() {
+        override val stableId = "grp_$groupId"
+    }
+}
+
 class ItemAdapter(
     private val onOpen: (ItemRow) -> Unit,
     private val onCopy: (ItemRow) -> Unit,
-    private val onMenu: (ItemRow, View) -> Unit
-) : ListAdapter<ItemRow, ItemAdapter.Holder>(Diff) {
+    private val onMenu: (ItemRow, View) -> Unit,
+    private val onRenameGroup: (String, String) -> Unit = { _, _ -> },
+    private val onTogglePinGroup: (String, Boolean) -> Unit = { _, _ -> },
+    private val onUngroupItem: (ItemRow) -> Unit = {},
+    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit = {}
+) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+
+    private val entries = mutableListOf<DisplayEntry>()
+    private val collapsedGroups = mutableSetOf<String>()
+    var mergeTargetPosition: Int = -1
+        set(value) {
+            if (field != value) {
+                val old = field
+                field = value
+                if (old in entries.indices) notifyItemChanged(old)
+                if (value in entries.indices) notifyItemChanged(value)
+            }
+        }
 
     var query: String = ""
         set(v) { if (field != v) { field = v; notifyDataSetChanged() } }
 
-    object Diff : DiffUtil.ItemCallback<ItemRow>() {
-        override fun areItemsTheSame(a: ItemRow, b: ItemRow) = a.item.id == b.item.id
-        override fun areContentsTheSame(a: ItemRow, b: ItemRow) = a == b
+    fun currentEntries(): List<DisplayEntry> = entries.toList()
+
+    fun submitRows(rows: List<ItemRow>) {
+        entries.clear()
+        val usedGroups = mutableSetOf<String>()
+        val groupedMap = rows.filter { it.item.groupId.isNotBlank() }.groupBy { it.item.groupId }
+        for (r in rows) {
+            val gid = r.item.groupId
+            if (gid.isNotBlank() && (groupedMap[gid]?.size ?: 0) >= 2) {
+                if (usedGroups.add(gid)) {
+                    val members = groupedMap[gid]!!
+                    val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: "Command Group"
+                    val pinned = members.any { it.item.groupPinned }
+                    entries.add(DisplayEntry.Group(gid, title, pinned, members))
+                }
+            } else {
+                entries.add(DisplayEntry.Single(r))
+            }
+        }
+        notifyDataSetChanged()
     }
 
-    class Holder(
+    fun swapEntries(from: Int, to: Int) {
+        if (from !in entries.indices || to !in entries.indices) return
+        val item = entries.removeAt(from)
+        entries.add(to, item)
+        notifyItemMoved(from, to)
+    }
+
+    override fun getItemCount(): Int = entries.size
+
+    override fun getItemViewType(position: Int): Int = when (entries[position]) {
+        is DisplayEntry.Single -> 0
+        is DisplayEntry.Group -> 1
+    }
+
+    class SingleHolder(
         val root: MaterialCardView,
         val title: TextView,
         val preview: TextView,
@@ -55,14 +117,70 @@ class ItemAdapter(
         var resetRunnable: Runnable? = null
     ) : RecyclerView.ViewHolder(root)
 
+    class GroupHolder(
+        val root: MaterialCardView,
+        val title: TextView,
+        val countBadge: TextView,
+        val pinBtn: ImageButton,
+        val renameBtn: ImageButton,
+        val toggleBtn: ImageButton,
+        val childrenBox: LinearLayout
+    ) : RecyclerView.ViewHolder(root)
+
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val ctx = parent.context
+        if (viewType == 1) {
+            val title = text(ctx, "", TextRole.TITLE).apply {
+                maxLines = 1
+                ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+            }
+            val badge = text(ctx, "", TextRole.SMALL).apply {
+                setPadding(ctx.dp(8), ctx.dp(2), ctx.dp(8), ctx.dp(2))
+            }
+            val pinBtn = iconButton(ctx, R.drawable.ic_favorite_border).apply {
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+            }
+            val renameBtn = iconButton(ctx, android.R.drawable.ic_menu_edit).apply {
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+            }
+            val toggleBtn = iconButton(ctx, R.drawable.ic_arrow_back).apply {
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+            }
+            val header = horizontal(ctx).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(6), ctx.dp(6))
+                addView(title, lp(0, -2, 1f))
+                addView(badge, lp().margins(ctx, end = 4))
+                addView(pinBtn)
+                addView(renameBtn)
+                addView(toggleBtn)
+            }
+            val childrenBox = vertical(ctx).apply {
+                setPadding(ctx.dp(8), 0, ctx.dp(8), ctx.dp(8))
+            }
+            val col = vertical(ctx).apply {
+                addView(header)
+                addView(childrenBox)
+            }
+            val root = card(ctx, col).apply {
+                radius = ctx.dp(18).toFloat()
+                strokeWidth = ctx.dp(2)
+                layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
+                    setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
+                }
+            }
+            return GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, childrenBox)
+        }
+
         val title = text(ctx, "", TextRole.TITLE).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setTypeface(typeface, Typeface.BOLD)
         }
         val preview = text(ctx, "", TextRole.MONO).apply {
             maxLines = 2
@@ -94,7 +212,7 @@ class ItemAdapter(
         }
         val row = horizontal(ctx).apply {
             gravity = android.view.Gravity.CENTER_VERTICAL
-            minimumHeight = ctx.dp(106)
+            minimumHeight = ctx.dp(102)
             setPadding(ctx.dp(14), ctx.dp(10), ctx.dp(4), ctx.dp(10))
             addView(texts, lp(0, -2, 1f))
             addView(copy)
@@ -108,40 +226,139 @@ class ItemAdapter(
             isClickable = true
             isFocusable = true
         }
-        return Holder(c, title, preview, meta, copy, more)
+        return SingleHolder(c, title, preview, meta, copy, more)
     }
 
-    override fun onBindViewHolder(h: Holder, position: Int) {
-        val row = getItem(position)
+    override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+        val isMergeTarget = position == mergeTargetPosition
+        when (val entry = entries[position]) {
+            is DisplayEntry.Single -> bindSingle(holder as SingleHolder, entry.row, isMergeTarget)
+            is DisplayEntry.Group -> bindGroup(holder as GroupHolder, entry, isMergeTarget)
+        }
+    }
+
+    private fun bindSingle(h: SingleHolder, row: ItemRow, isMergeTarget: Boolean) {
         val ctx = h.root.context
         h.resetRunnable?.let { mainHandler.removeCallbacks(it) }
         h.copy.setImageResource(R.drawable.ic_content_copy)
         h.copy.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
 
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dp(1)
+        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary else R.color.ck_surface_variant)
+        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+
         h.title.text = highlight(ctx, row.item.title, query)
         h.preview.text = if (row.item.isSensitive) MASK else highlight(ctx, row.item.content.trim(), query)
         h.meta.text = meta(ctx, row)
         h.copy.contentDescription = ctx.getString(R.string.action_copy_item, row.item.title)
-        h.root.contentDescription = row.item.title
 
         h.root.setOnClickListener { onOpen(row) }
         h.root.setOnLongClickListener {
-            triggerCopyWithFeedback(h, row)
+            onStartDrag(h)
             true
         }
-        h.copy.setOnClickListener {
-            triggerCopyWithFeedback(h, row)
-        }
+        h.copy.setOnClickListener { triggerCopyWithFeedback(h, row) }
         h.more.setOnClickListener { onMenu(row, it) }
     }
 
-    private fun triggerCopyWithFeedback(h: Holder, row: ItemRow) {
+    private fun bindGroup(h: GroupHolder, grp: DisplayEntry.Group, isMergeTarget: Boolean) {
+        val ctx = h.root.context
+        val isCollapsed = collapsedGroups.contains(grp.groupId)
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dp(2)
+        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget || grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant)
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.ck_surface_variant))
+        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+
+        h.title.text = grp.title
+        h.countBadge.text = "${grp.members.size}"
+        h.pinBtn.setImageResource(if (grp.pinned) R.drawable.ic_favorite else R.drawable.ic_favorite_border)
+        h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
+        h.toggleBtn.rotation = if (isCollapsed) -90f else 90f
+
+        h.title.setOnClickListener { onRenameGroup(grp.groupId, grp.title) }
+        h.renameBtn.setOnClickListener { onRenameGroup(grp.groupId, grp.title) }
+        h.pinBtn.setOnClickListener { onTogglePinGroup(grp.groupId, !grp.pinned) }
+        h.toggleBtn.setOnClickListener {
+            if (isCollapsed) collapsedGroups.remove(grp.groupId) else collapsedGroups.add(grp.groupId)
+            notifyItemChanged(h.bindingAdapterPosition)
+        }
+        h.root.setOnLongClickListener {
+            onStartDrag(h)
+            true
+        }
+
+        h.childrenBox.removeAllViews()
+        h.childrenBox.visibility = if (isCollapsed) View.GONE else View.VISIBLE
+        if (!isCollapsed) {
+            grp.members.forEach { member ->
+                h.childrenBox.addView(buildMemberCard(ctx, member))
+            }
+        }
+    }
+
+    private fun buildMemberCard(ctx: Context, row: ItemRow): View {
+        val title = text(ctx, "", TextRole.TITLE).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, Typeface.BOLD)
+            text = highlight(ctx, row.item.title, query)
+        }
+        val preview = text(ctx, "", TextRole.MONO).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = 12.5f
+            setBackgroundColor(ctx.color(R.color.ck_surface_variant))
+            setPadding(ctx.dp(8), ctx.dp(5), ctx.dp(8), ctx.dp(5))
+            text = if (row.item.isSensitive) MASK else highlight(ctx, row.item.content.trim(), query)
+        }
+        val meta = text(ctx, meta(ctx, row), TextRole.SMALL).apply {
+            maxLines = 1
+            textSize = 11.5f
+        }
+        val texts = vertical(ctx).apply {
+            addView(title)
+            addView(preview, lp().margins(ctx, top = 4))
+            addView(meta, lp().margins(ctx, top = 4))
+        }
+        val copy = iconButton(ctx, R.drawable.ic_content_copy).apply {
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(40), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
+            setOnClickListener {
+                onCopy(row)
+                setImageResource(R.drawable.ic_check)
+                mainHandler.postDelayed({ setImageResource(R.drawable.ic_content_copy) }, 1400L)
+            }
+        }
+        val more = iconButton(ctx, R.drawable.ic_more_vert).apply {
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(44))
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+            setOnClickListener { onMenu(row, it) }
+        }
+        val innerRow = horizontal(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(2), ctx.dp(8))
+            addView(texts, lp(0, -2, 1f))
+            addView(copy)
+            addView(more)
+        }
+        return card(ctx, innerRow).apply {
+            radius = ctx.dp(12).toFloat()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(4), 0, ctx.dp(4)) }
+            setOnClickListener { onOpen(row) }
+            setOnLongClickListener {
+                onUngroupItem(row)
+                true
+            }
+        }
+    }
+
+    private fun triggerCopyWithFeedback(h: SingleHolder, row: ItemRow) {
         onCopy(row)
         h.resetRunnable?.let { mainHandler.removeCallbacks(it) }
         h.copy.setImageResource(R.drawable.ic_check)
-        val r = Runnable {
-            h.copy.setImageResource(R.drawable.ic_content_copy)
-        }
+        val r = Runnable { h.copy.setImageResource(R.drawable.ic_content_copy) }
         h.resetRunnable = r
         mainHandler.postDelayed(r, 1500L)
     }

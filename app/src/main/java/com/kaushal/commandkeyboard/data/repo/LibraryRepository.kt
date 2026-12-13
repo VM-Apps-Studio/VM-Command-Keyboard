@@ -147,7 +147,6 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
         return items.insert(src.copy(id = 0, title = title, categoryId = targetCat, createdAt = now, updatedAt = now, lastUsedAt = null, useCount = 0))
     }
 
-    suspend fun setFavorite(id: Long, favorite: Boolean) { items.setFavorite(id, favorite) }
 
     /** Called only after the keyboard reports a successful commitText. */
     suspend fun recordSuccessfulUse(id: Long): Boolean = items.recordUse(id, clock()) == 1

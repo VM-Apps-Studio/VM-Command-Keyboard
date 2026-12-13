@@ -66,6 +66,9 @@ interface ItemDao {
     @Update
     suspend fun update(item: ItemEntity): Int
 
+    @Update
+    suspend fun updateAll(items: List<ItemEntity>): Int
+
     @Query("DELETE FROM items WHERE id = :id")
     suspend fun deleteById(id: Long): Int
 

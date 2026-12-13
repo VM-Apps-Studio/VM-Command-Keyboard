@@ -6,9 +6,8 @@ import com.kaushal.commandkeyboard.search.SearchRanker
 import java.util.Locale
 
 enum class ListFilter { ALL, FAVORITES, RECENT }
-enum class SortOrder { TITLE_AZ, RECENTLY_USED, MOST_USED, RECENTLY_UPDATED }
+enum class SortOrder { CUSTOM, TITLE_AZ, RECENTLY_USED, MOST_USED, RECENTLY_UPDATED }
 
-/** The one place that turns a Library + filters into visible rows (used by the app AND the keyboard). */
 object LibraryFilter {
     fun apply(
         library: Library,
@@ -25,8 +24,9 @@ object LibraryFilter {
         }
         if (categoryId != null) rows = rows.filter { it.item.categoryId == categoryId }
         if (query.isNotBlank()) return SearchRanker.search(rows, query) { it.searchable() }
-        if (filter == ListFilter.RECENT) return rows // already newest first
+        if (filter == ListFilter.RECENT) return rows
         val base: Comparator<ItemRow> = when (sort) {
+            SortOrder.CUSTOM -> compareBy<ItemRow> { it.item.customOrder }.thenBy { it.item.id }
             SortOrder.TITLE_AZ -> compareBy { it.item.title.lowercase(Locale.ROOT) }
             SortOrder.RECENTLY_USED -> compareByDescending<ItemRow> { it.item.lastUsedAt ?: Long.MIN_VALUE }
                 .thenBy { it.item.title.lowercase(Locale.ROOT) }
@@ -34,7 +34,7 @@ object LibraryFilter {
                 .thenBy { it.item.title.lowercase(Locale.ROOT) }
             SortOrder.RECENTLY_UPDATED -> compareByDescending { it.item.updatedAt }
         }
-        val cmp = if (favoritesFirst) compareByDescending<ItemRow> { it.item.isFavorite }.then(base) else base
+        val cmp = if (favoritesFirst && sort != SortOrder.CUSTOM) compareByDescending<ItemRow> { it.item.isFavorite }.then(base) else base
         return rows.sortedWith(cmp)
     }
 }

@@ -1,18 +1,18 @@
 package com.kaushal.commandkeyboard.ui.main
 
 import android.content.Intent
+import android.graphics.Canvas
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
-import android.widget.ImageButton
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.floatingactionbutton.FloatingActionButton
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.ScrollView
@@ -22,16 +22,24 @@ import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
-import com.kaushal.commandkeyboard.ui.common.color
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.floatingactionbutton.FloatingActionButton
+import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
 import com.kaushal.commandkeyboard.R
 import com.kaushal.commandkeyboard.ckApp
+import com.kaushal.commandkeyboard.data.db.CategoryEntity
+import com.kaushal.commandkeyboard.data.db.ItemEntity
+import com.kaushal.commandkeyboard.data.repo.CategoryNameException
 import com.kaushal.commandkeyboard.data.repo.ItemRow
 import com.kaushal.commandkeyboard.data.repo.Library
 import com.kaushal.commandkeyboard.domain.ListFilter
@@ -45,8 +53,10 @@ import com.kaushal.commandkeyboard.ui.common.ItemActions
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.formatCount
+import com.kaushal.commandkeyboard.ui.common.horizontal
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
 import com.kaushal.commandkeyboard.ui.common.text
@@ -57,6 +67,8 @@ import com.kaushal.commandkeyboard.ui.onboarding.OnboardingActivity
 import com.kaushal.commandkeyboard.ui.preview.PreviewActivity
 import com.kaushal.commandkeyboard.ui.settings.SettingsActivity
 import kotlinx.coroutines.launch
+import java.util.UUID
+import kotlin.math.abs
 
 class MainActivity : BaseActivity() {
     private val vm: MainViewModel by viewModels()
@@ -65,6 +77,8 @@ class MainActivity : BaseActivity() {
     private lateinit var homeContainer: LinearLayout
     private lateinit var homeScroll: ScrollView
     private lateinit var libraryPane: LinearLayout
+    private lateinit var categoriesScroll: ScrollView
+    private lateinit var categoriesContainer: LinearLayout
     private lateinit var nav: BottomNavigationView
     private lateinit var fab: FloatingActionButton
     private lateinit var search: TextInputEditText
@@ -77,24 +91,35 @@ class MainActivity : BaseActivity() {
     private lateinit var list: RecyclerView
     private lateinit var stateBox: LinearLayout
     private lateinit var adapter: ItemAdapter
+    private lateinit var touchHelper: ItemTouchHelper
     private var lastCategoriesKey = ""
+    private var isDragging = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         actions = ItemActions(this) { root }
         root = FrameLayout(this)
         val column = vertical(this)
+
         homeScroll = ScrollView(this)
-        homeContainer = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(96)) }
+        homeContainer = vertical(this).apply { setPadding(dp(12), dp(8), dp(12), dp(96)) }
         homeScroll.addView(homeContainer)
+
         libraryPane = buildLibraryPane()
+
+        categoriesScroll = ScrollView(this)
+        categoriesContainer = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(96)) }
+        categoriesScroll.addView(categoriesContainer)
+
         val panes = FrameLayout(this).apply {
             addView(homeScroll, FrameLayout.LayoutParams(-1, -1))
             addView(libraryPane, FrameLayout.LayoutParams(-1, -1))
+            addView(categoriesScroll, FrameLayout.LayoutParams(-1, -1))
         }
         nav = BottomNavigationView(this).apply {
             menu.add(0, TAB_HOME, 0, R.string.tab_home).setIcon(R.drawable.ic_home)
             menu.add(0, TAB_LIBRARY, 1, R.string.tab_library).setIcon(R.drawable.ic_list)
+            menu.add(0, TAB_CATEGORIES, 2, R.string.screen_categories).setIcon(R.drawable.ic_settings)
             setOnItemSelectedListener { applyTab(it.itemId); true }
             labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
             itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary_container))
@@ -105,7 +130,7 @@ class MainActivity : BaseActivity() {
         column.addView(panes, lp(h = 0, weight = 1f))
         column.addView(nav, lp())
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
-        // Small "+" FAB, sitting 16dp above the bottom navigation on the right.
+
         fab = FloatingActionButton(this).apply {
             setImageResource(R.drawable.ic_add)
             customSize = dp(48)
@@ -124,6 +149,7 @@ class MainActivity : BaseActivity() {
         buildMenu()
 
         if (savedInstanceState == null) {
+            vm.sort.value = SortOrder.CUSTOM
             showTab(TAB_HOME)
             if (!ckApp.settings.onboardingDone) startActivity(Intent(this, OnboardingActivity::class.java))
         } else showTab(savedInstanceState.getInt(KEY_TAB, TAB_HOME))
@@ -131,7 +157,7 @@ class MainActivity : BaseActivity() {
 
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                vm.view.collect { render(it) }
+                vm.view.collect { if (!isDragging) render(it) }
             }
         }
     }
@@ -175,23 +201,17 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    /** Switches the visible pane only. Called by the bottom bar's own listener, so it never touches the bar. */
     private fun applyTab(id: Int) {
         homeScroll.visibility = if (id == TAB_HOME) View.VISIBLE else View.GONE
         libraryPane.visibility = if (id == TAB_LIBRARY) View.VISIBLE else View.GONE
+        categoriesScroll.visibility = if (id == TAB_CATEGORIES) View.VISIBLE else View.GONE
+        fab.visibility = if (id == TAB_CATEGORIES) View.GONE else View.VISIBLE
     }
 
-    /**
-     * Switches tab from code (Home cards, intents). The bar's listener runs BEFORE its selectedItemId changes,
-     * so calling showTab from that listener used to recurse forever (StackOverflowError crash when a
-     * category card was tapped). Now the listener only calls [applyTab], and this updates the bar once.
-     */
     private fun showTab(id: Int) {
         applyTab(id)
         if (nav.selectedItemId != id) nav.selectedItemId = id
     }
-
-    // ---------------- Library ----------------
 
     private fun buildLibraryPane(): LinearLayout {
         val pane = vertical(this)
@@ -203,7 +223,6 @@ class MainActivity : BaseActivity() {
         }
         search = TextInputEditText(til.context).apply {
             maxLines = 1; isSingleLine = true
-            // Compact search box (~44dp instead of 56dp).
             textSize = 15f; minHeight = dp(44); minimumHeight = dp(44)
             setPadding(paddingLeft, dp(10), paddingRight, dp(10))
             addTextChangedListener(object : TextWatcher {
@@ -215,7 +234,6 @@ class MainActivity : BaseActivity() {
         til.addView(search)
         pane.addView(til, lp().margins(this, top = 2, start = 16, end = 16))
 
-        // One row: [All | Favorites | Recent] segmented control + a plain sort symbol (no button border).
         segment = MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = false }
         listOf(ListFilter.ALL to R.string.filter_all, ListFilter.FAVORITES to R.string.filter_favorites, ListFilter.RECENT to R.string.filter_recent).forEach { (f, label) ->
             segment.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
@@ -234,19 +252,18 @@ class MainActivity : BaseActivity() {
         sortButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
             setIconResource(R.drawable.ic_sort)
             iconSize = dp(18)
-            iconPadding = 0; iconGravity = com.google.android.material.button.MaterialButton.ICON_GRAVITY_TEXT_START
+            iconPadding = 0
+            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             insetTop = 0; insetBottom = 0
             minHeight = dp(38); minimumHeight = dp(38)
-            minWidth = 0; minimumWidth = 0
-            setPadding(dp(10), 0, dp(10), 0)
-            textSize = 12.5f
-            isAllCaps = false
+            minWidth = dp(38); minimumWidth = dp(38)
+            setPadding(0, 0, 0, 0)
             setOnClickListener { showSortMenu(it) }
         }
-        filterRow = com.kaushal.commandkeyboard.ui.common.horizontal(this).apply {
+        filterRow = horizontal(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(segment, lp(0, -2, 1f))
-            addView(sortButton, lp(-2, dp(38)).margins(this@MainActivity, start = 8))
+            addView(sortButton, lp(dp(38), dp(38)).margins(this@MainActivity, start = 8))
         }
         pane.addView(filterRow, lp().margins(this, top = 6, start = 16, end = 16))
 
@@ -261,14 +278,20 @@ class MainActivity : BaseActivity() {
 
         adapter = ItemAdapter(
             onOpen = { openEditor(it.item.id) },
-            onCopy = { actions.copy(it.item) },  // Copy button: copies the command exactly as saved, nothing else.
-            onMenu = { row, anchor -> showRowMenu(row, anchor) }
+            onCopy = { actions.copy(it.item) },
+            onMenu = { row, anchor -> showRowMenu(row, anchor) },
+            onRenameGroup = { gid, current -> askGroupRename(gid, current) },
+            onTogglePinGroup = { gid, pin -> lifecycleScope.launch { ckApp.library.setGroupPinned(gid, pin) } },
+            onUngroupItem = { row -> confirmOrUngroup(row) },
+            onStartDrag = { vh -> touchHelper.startDrag(vh) }
         )
         list = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             this.adapter = this@MainActivity.adapter
             clipToPadding = false; setPadding(0, dp(4), 0, dp(88))
         }
+        attachDragAndMergeHelper()
+
         stateBox = vertical(this).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(32), dp(24), dp(32)) }
         val frame = FrameLayout(this).apply {
             addView(list, FrameLayout.LayoutParams(-1, -1)); addView(stateBox, FrameLayout.LayoutParams(-1, -2))
@@ -277,38 +300,182 @@ class MainActivity : BaseActivity() {
         return pane
     }
 
-    private fun showSortMenu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            SortOrder.entries.forEachIndexed { i, s -> menu.add(0, i, i, sortLabel(s)) }
-            setOnMenuItemClickListener { vm.sort.value = SortOrder.entries[it.itemId]; true }
-        }.show()
+    private fun attachDragAndMergeHelper() {
+        val handler = Handler(Looper.getMainLooper())
+        var hoverCandidate = -1
+        var hoverReady = false
+        val hoverRunnable = Runnable {
+            if (hoverCandidate >= 0) {
+                hoverReady = true
+                adapter.mergeTargetPosition = hoverCandidate
+            }
+        }
+
+        val callback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            override fun isLongPressDragEnabled(): Boolean = false
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    isDragging = true
+                    viewHolder?.itemView?.alpha = 0.88f
+                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && isDragging) {
+                    handler.removeCallbacks(hoverRunnable)
+                    val targetPos = if (hoverReady) adapter.mergeTargetPosition else -1
+                    val draggedPos = viewHolder?.bindingAdapterPosition ?: -1
+                    adapter.mergeTargetPosition = -1
+                    hoverCandidate = -1
+                    hoverReady = false
+                    viewHolder?.itemView?.alpha = 1f
+                    isDragging = false
+                    persistDragResult(draggedPos, targetPos)
+                }
+            }
+
+            override fun onChildDraw(
+                c: Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                if (!isCurrentlyActive || actionState != ItemTouchHelper.ACTION_STATE_DRAG) return
+                val draggedEntry = adapter.currentEntries().getOrNull(viewHolder.bindingAdapterPosition) ?: return
+                if (draggedEntry !is DisplayEntry.Single) return
+
+                val centerY = viewHolder.itemView.top + dY + viewHolder.itemView.height / 2f
+                var overlapped = -1
+                for (i in 0 until recyclerView.childCount) {
+                    val child = recyclerView.getChildAt(i)
+                    if (child === viewHolder.itemView) continue
+                    val pos = recyclerView.getChildAdapterPosition(child)
+                    if (pos == RecyclerView.NO_POSITION) continue
+                    val childMid = (child.top + child.bottom) / 2f
+                    if (abs(centerY - childMid) < child.height * 0.28f) {
+                        overlapped = pos
+                        break
+                    }
+                }
+                if (overlapped != hoverCandidate) {
+                    handler.removeCallbacks(hoverRunnable)
+                    hoverCandidate = overlapped
+                    hoverReady = false
+                    adapter.mergeTargetPosition = -1
+                    if (overlapped >= 0) handler.postDelayed(hoverRunnable, 420L)
+                }
+            }
+
+            override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+                if (hoverReady) return false
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                adapter.swapEntries(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
+        }
+        touchHelper = ItemTouchHelper(callback)
+        touchHelper.attachToRecyclerView(list)
     }
 
-    private fun sortLabel(s: SortOrder) = getString(
-        when (s) {
-            SortOrder.TITLE_AZ -> R.string.sort_title_az
-            SortOrder.RECENTLY_USED -> R.string.sort_recently_used
-            SortOrder.MOST_USED -> R.string.sort_most_used
-            SortOrder.RECENTLY_UPDATED -> R.string.sort_recently_updated
-        }
-    )
+    private fun persistDragResult(draggedPos: Int, mergeTargetPos: Int) {
+        val current = adapter.currentEntries().toMutableList()
+        var createdGroupId: String? = null
 
-    private fun sortShortLabel(s: SortOrder) = getString(
-        when (s) {
-            SortOrder.TITLE_AZ -> R.string.sort_short_az
-            SortOrder.RECENTLY_USED -> R.string.sort_short_used
-            SortOrder.MOST_USED -> R.string.sort_short_top
-            SortOrder.RECENTLY_UPDATED -> R.string.sort_short_edited
+        if (mergeTargetPos in current.indices && draggedPos in current.indices && mergeTargetPos != draggedPos) {
+            val dragged = current[draggedPos]
+            val target = current[mergeTargetPos]
+            if (dragged is DisplayEntry.Single) {
+                when (target) {
+                    is DisplayEntry.Single -> {
+                        val gid = UUID.randomUUID().toString()
+                        createdGroupId = gid
+                        val m1 = target.row.copy(item = target.row.item.copy(groupId = gid, groupTitle = "Command Group"))
+                        val m2 = dragged.row.copy(item = dragged.row.item.copy(groupId = gid, groupTitle = "Command Group"))
+                        current[mergeTargetPos] = DisplayEntry.Group(gid, "Command Group", false, listOf(m1, m2))
+                        current.removeAt(draggedPos)
+                    }
+                    is DisplayEntry.Group -> {
+                        val mNew = dragged.row.copy(item = dragged.row.item.copy(
+                            groupId = target.groupId,
+                            groupTitle = target.title,
+                            groupPinned = target.pinned
+                        ))
+                        current[mergeTargetPos] = target.copy(members = target.members + mNew)
+                        current.removeAt(draggedPos)
+                    }
+                }
+            }
         }
-    )
+
+        val flattened = mutableListOf<ItemEntity>()
+        for (entry in current) {
+            when (entry) {
+                is DisplayEntry.Single -> flattened.add(entry.row.item.copy(groupId = "", groupTitle = "", groupPinned = false))
+                is DisplayEntry.Group -> entry.members.forEach { flattened.add(it.item) }
+            }
+        }
+        val stateReady = vm.view.value.state as? LoadState.Ready
+        val inFlattenedIds = flattened.map { it.id }.toSet()
+        val remaining = stateReady?.library?.items?.filter { it.item.id !in inFlattenedIds }?.map { it.item } ?: emptyList()
+
+        vm.sort.value = SortOrder.CUSTOM
+        lifecycleScope.launch {
+            ckApp.library.saveOrderAndGroups(flattened + remaining)
+            if (createdGroupId != null) askGroupRename(createdGroupId, "Command Group")
+        }
+    }
+
+    private fun confirmOrUngroup(row: ItemRow) {
+        val stateReady = vm.view.value.state as? LoadState.Ready ?: return
+        val allOrdered = stateReady.library.items
+            .sortedWith(compareBy<ItemRow> { it.item.customOrder }.thenBy { it.item.id })
+            .map {
+                if (it.item.id == row.item.id) it.item.copy(groupId = "", groupTitle = "", groupPinned = false)
+                else it.item
+            }
+        lifecycleScope.launch {
+            ckApp.library.saveOrderAndGroups(allOrdered)
+            Snackbar.make(root, "Ungrouped: ${row.item.title}", Snackbar.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun askGroupRename(groupId: String, currentTitle: String) {
+        val et = EditText(this).apply {
+            setText(currentTitle)
+            setSelection(text.length)
+            isSingleLine = true
+            hint = "Group name"
+        }
+        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle("Group Name")
+            .setView(box)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save) { _, _ ->
+                lifecycleScope.launch { ckApp.library.renameGroup(groupId, et.text.toString()) }
+            }.show()
+    }
+
+    private fun showSortMenu(anchor: View) {
+        PopupMenu(this, anchor).apply {
+            menu.add(0, 0, 0, "Custom Order")
+            menu.add(0, 1, 1, getString(R.string.sort_title_az))
+            setOnMenuItemClickListener {
+                vm.sort.value = if (it.itemId == 0) SortOrder.CUSTOM else SortOrder.TITLE_AZ
+                true
+            }
+        }.show()
+    }
 
     private fun showRowMenu(row: ItemRow, anchor: View) {
         PopupMenu(this, anchor).apply {
             menu.add(0, 1, 0, if (row.item.isFavorite) R.string.action_unfavorite else R.string.action_favorite)
-            menu.add(0, 2, 1, R.string.action_duplicate)
-            menu.add(0, 3, 2, R.string.action_copy_content)
-            menu.add(0, 4, 3, R.string.action_preview)
-            menu.add(0, 5, 4, R.string.action_delete)
+            if (row.item.groupId.isNotBlank()) menu.add(0, 6, 1, "Ungroup")
+            menu.add(0, 2, 2, R.string.action_duplicate)
+            menu.add(0, 3, 3, R.string.action_copy_content)
+            menu.add(0, 4, 4, R.string.action_preview)
+            menu.add(0, 5, 5, R.string.action_delete)
             setOnMenuItemClickListener {
                 when (it.itemId) {
                     1 -> actions.toggleFavorite(row.item)
@@ -316,6 +483,7 @@ class MainActivity : BaseActivity() {
                     3 -> actions.copy(row.item)
                     4 -> startActivity(Intent(this@MainActivity, PreviewActivity::class.java).putExtra(PreviewActivity.EXTRA_ID, row.item.id))
                     5 -> actions.delete(row.item)
+                    6 -> confirmOrUngroup(row)
                 }
                 true
             }
@@ -323,10 +491,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun render(v: LibraryView) {
-        sortButton.text = sortShortLabel(vm.sort.value)
-        sortButton.contentDescription = getString(R.string.sort_chip_desc, sortLabel(vm.sort.value))
-        androidx.appcompat.widget.TooltipCompat.setTooltipText(sortButton, sortLabel(vm.sort.value))
-        // Sort order does not apply to Recent (always newest first) or while searching (best match first).
+        sortButton.contentDescription = "Sort"
         sortButton.isEnabled = vm.filter.value != ListFilter.RECENT && v.query.isBlank()
         sortButton.alpha = if (sortButton.isEnabled) 1f else 0.45f
         syncingFilter = true
@@ -341,8 +506,9 @@ class MainActivity : BaseActivity() {
             is LoadState.Ready -> {
                 renderCategories(s.library)
                 renderHome(s.library)
+                renderCategoriesTab(s.library)
                 adapter.query = v.query
-                adapter.submitList(v.rows)
+                adapter.submitRows(v.rows)
                 countText.text = getString(R.string.count_items, formatCount(v.rows.size))
                 when {
                     s.library.items.isEmpty() -> showState(message = R.string.empty_library,
@@ -384,8 +550,6 @@ class MainActivity : BaseActivity() {
         }
     }
 
-    // ---------------- Home ----------------
-
     private fun renderHome(lib: Library) {
         homeContainer.removeAllViews()
         val s = ckApp.settings
@@ -401,42 +565,165 @@ class MainActivity : BaseActivity() {
                 lifecycleScope.launch { ckApp.library.addStarterItems(getString(R.string.starter_note)) }
             })
         }
-        homeContainer.addView(text(this, R.string.home_quick, TextRole.HEADER), lp().margins(this, top = 16, bottom = 8))
-        homeContainer.addView(summaryCard(getString(R.string.filter_favorites), lib.favorites.size, null) {
-            vm.categoryId.value = null; vm.filter.value = ListFilter.FAVORITES; showTab(TAB_LIBRARY)
-        })
-        homeContainer.addView(summaryCard(getString(R.string.home_recent), lib.recent.size, null) {
-            vm.categoryId.value = null; vm.filter.value = ListFilter.RECENT; showTab(TAB_LIBRARY)
-        })
-        homeContainer.addView(summaryCard(getString(R.string.home_all_items), lib.items.size, null) {
-            vm.categoryId.value = null; vm.filter.value = ListFilter.ALL; showTab(TAB_LIBRARY)
-        })
-        homeContainer.addView(text(this, R.string.screen_categories, TextRole.HEADER), lp().margins(this, top = 16, bottom = 8))
-        lib.categories.forEach { c ->
-            homeContainer.addView(summaryCard(c.name, lib.countIn(c.id), if (c.isActive) null else getString(R.string.category_inactive_badge)) {
-                vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
-            })
+
+        val ordered = lib.items.sortedWith(compareBy<ItemRow> { it.item.customOrder }.thenBy { it.item.id })
+        val groupsMap = ordered.filter { it.item.groupId.isNotBlank() }.groupBy { it.item.groupId }
+        val validGroups = groupsMap.filter { it.value.size >= 2 }.values.toList()
+        val pinnedGroups = validGroups.filter { members -> members.any { it.item.groupPinned } }
+        val otherGroups = validGroups.filter { members -> members.none { it.item.groupPinned } }
+
+        if (pinnedGroups.isNotEmpty()) {
+            homeContainer.addView(text(this, "Pinned Groups", TextRole.HEADER), lp().margins(this, top = 8, start = 4, bottom = 6))
+            pinnedGroups.forEach { members -> homeContainer.addView(buildHomeGroupBox(members)) }
+        }
+
+        val favs = ordered.filter { it.item.isFavorite }
+        if (favs.isNotEmpty()) {
+            homeContainer.addView(text(this, getString(R.string.filter_favorites), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
+            favs.forEach { row -> homeContainer.addView(buildHomeCommandCard(row)) }
+        }
+
+        if (otherGroups.isNotEmpty()) {
+            homeContainer.addView(text(this, "Command Groups", TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
+            otherGroups.forEach { members -> homeContainer.addView(buildHomeGroupBox(members)) }
+        }
+
+        val quickCommands = if (favs.isEmpty() && validGroups.isEmpty()) ordered.take(12) else lib.recent
+        if (quickCommands.isNotEmpty()) {
+            homeContainer.addView(text(this, getString(R.string.home_recent), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
+            quickCommands.forEach { row -> homeContainer.addView(buildHomeCommandCard(row)) }
         }
     }
 
-    private fun summaryCard(title: String, count: Int, badge: String?, onClick: () -> Unit): View {
-        val row = com.kaushal.commandkeyboard.ui.common.horizontal(this).apply {
-            setPadding(dp(16), dp(12), dp(16), dp(12)); minimumHeight = dp(56)
-            addView(text(this@MainActivity, if (badge != null) "$title · $badge" else title, TextRole.TITLE), lp(0, -2, 1f))
-            addView(text(this@MainActivity, getString(R.string.count_items, formatCount(count)), TextRole.SMALL))
+    private fun buildHomeGroupBox(members: List<ItemRow>): View {
+        val gid = members.first().item.groupId
+        val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: "Command Group"
+        val pinned = members.any { it.item.groupPinned }
+
+        val titleView = text(this, title, TextRole.TITLE).apply {
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+            setOnClickListener { askGroupRename(gid, title) }
         }
-        return card(this, row).apply {
-            radius = dp(16).toFloat()
-            isClickable = true; isFocusable = true; setOnClickListener { onClick() }
-            layoutParams = lp().margins(this@MainActivity, bottom = 8)
+        val pinBtn = ItemAdapter.iconButton(this, if (pinned) R.drawable.ic_favorite else R.drawable.ic_favorite_border).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
+            setOnClickListener { lifecycleScope.launch { ckApp.library.setGroupPinned(gid, !pinned) } }
         }
+        val header = horizontal(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(8), dp(4))
+            addView(titleView, lp(0, -2, 1f))
+            addView(pinBtn)
+        }
+        val col = vertical(this).apply {
+            setPadding(dp(6), 0, dp(6), dp(6))
+            addView(header)
+            members.forEach { m -> addView(buildHomeCommandCard(m, compact = true)) }
+        }
+        return card(this, col).apply {
+            radius = dp(18).toFloat()
+            strokeWidth = dp(2)
+            strokeColor = color(if (pinned) R.color.ck_primary else R.color.ck_surface_variant)
+            setCardBackgroundColor(color(R.color.ck_surface_variant))
+            layoutParams = lp().margins(this@MainActivity, bottom = 10)
+        }
+    }
+
+    private fun buildHomeCommandCard(row: ItemRow, compact: Boolean = false): View {
+        val title = text(this, row.item.title, TextRole.TITLE).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, android.graphics.Typeface.BOLD)
+        }
+        val preview = text(this, if (row.item.isSensitive) "••••••" else row.item.content.trim(), TextRole.MONO).apply {
+            maxLines = 2
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = 12.5f
+            setBackgroundColor(color(R.color.ck_surface_variant))
+            setPadding(dp(8), dp(5), dp(8), dp(5))
+        }
+        val texts = vertical(this).apply {
+            addView(title)
+            addView(preview, lp().margins(this@MainActivity, top = 4))
+        }
+        val copy = ItemAdapter.iconButton(this, R.drawable.ic_content_copy).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)).apply { marginStart = dp(6) }
+            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary))
+            setOnClickListener {
+                actions.copy(row.item)
+                setImageResource(R.drawable.ic_check)
+                postDelayed({ setImageResource(R.drawable.ic_content_copy) }, 1400L)
+            }
+        }
+        val inner = horizontal(this).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(8), dp(4), dp(8))
+            addView(texts, lp(0, -2, 1f))
+            addView(copy)
+        }
+        return card(this, inner).apply {
+            radius = dp(if (compact) 12 else 16).toFloat()
+            layoutParams = lp().margins(this@MainActivity, bottom = if (compact) 4 else 8)
+            setOnClickListener { openEditor(row.item.id) }
+        }
+    }
+
+    private fun renderCategoriesTab(lib: Library) {
+        categoriesContainer.removeAllViews()
+        categoriesContainer.addView(button(this, R.string.action_add_category) { askCategoryName(null) }, lp(-2, -2).margins(this, bottom = 8))
+        lib.categories.forEachIndexed { index, c ->
+            val info = vertical(this).apply {
+                addView(text(this@MainActivity, c.name, TextRole.TITLE))
+                val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
+                addView(text(this@MainActivity, getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status, TextRole.SMALL))
+            }
+            val up = ItemAdapter.iconButton(this, R.drawable.ic_arrow_back).apply {
+                rotation = 90f; isEnabled = index > 0
+                setOnClickListener { lifecycleScope.launch { ckApp.library.moveCategory(c.id, -1) } }
+            }
+            val down = ItemAdapter.iconButton(this, R.drawable.ic_arrow_back).apply {
+                rotation = -90f; isEnabled = index < lib.categories.size - 1
+                setOnClickListener { lifecycleScope.launch { ckApp.library.moveCategory(c.id, 1) } }
+            }
+            val top = horizontal(this).apply { addView(info, lp(0, -2, 1f)); addView(up); addView(down) }
+            val rowActions = horizontal(this).apply {
+                addView(button(this@MainActivity, R.string.action_open, ButtonStyle.TEXT) {
+                    vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
+                })
+                addView(button(this@MainActivity, R.string.action_rename, ButtonStyle.TEXT) { askCategoryName(c) })
+                addView(button(this@MainActivity, if (c.isActive) R.string.action_deactivate else R.string.action_activate, ButtonStyle.TEXT) {
+                    lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) }
+                })
+            }
+            val col = vertical(this).apply { setPadding(dp(16), dp(8), dp(8), dp(4)); addView(top); addView(rowActions) }
+            categoriesContainer.addView(card(this, col), lp().margins(this@MainActivity, bottom = 8))
+        }
+    }
+
+    private fun askCategoryName(existing: CategoryEntity?) {
+        val et = EditText(this).apply { setText(existing?.name ?: ""); isSingleLine = true; hint = getString(R.string.field_category_name) }
+        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
+        MaterialAlertDialogBuilder(this)
+            .setTitle(if (existing == null) R.string.action_add_category else R.string.action_rename)
+            .setView(box)
+            .setNegativeButton(R.string.action_cancel, null)
+            .setPositiveButton(R.string.action_save) { _, _ ->
+                lifecycleScope.launch {
+                    try {
+                        if (existing == null) ckApp.library.addCategory(et.text.toString())
+                        else ckApp.library.renameCategory(existing.id, et.text.toString())
+                    } catch (e: CategoryNameException) {
+                        Snackbar.make(root, R.string.msg_action_failed, Snackbar.LENGTH_SHORT).show()
+                    }
+                }
+            }.show()
     }
 
     private fun infoCard(title: Int, body: Int, action: Int, secondary: Int? = null, onSecondary: (() -> Unit)? = null, onAction: () -> Unit): View {
         val col = vertical(this, dp(16)).apply {
             addView(text(this@MainActivity, title, TextRole.TITLE))
             addView(text(this@MainActivity, body), lp().margins(this@MainActivity, top = 4))
-            val buttons = com.kaushal.commandkeyboard.ui.common.horizontal(this@MainActivity)
+            val buttons = horizontal(this@MainActivity)
             buttons.addView(button(this@MainActivity, action) { onAction() })
             if (secondary != null && onSecondary != null) buttons.addView(button(this@MainActivity, secondary, ButtonStyle.TEXT) { onSecondary() })
             addView(buttons, lp().margins(this@MainActivity, top = 8))
@@ -455,6 +742,7 @@ class MainActivity : BaseActivity() {
     companion object {
         const val TAB_HOME = 101
         const val TAB_LIBRARY = 102
+        const val TAB_CATEGORIES = 103
         const val KEY_TAB = "tab"
         const val EXTRA_CATEGORY = "category"
     }

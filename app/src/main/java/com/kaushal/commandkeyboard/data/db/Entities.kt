@@ -38,20 +38,20 @@ data class ItemEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val content: String,
-    /** Label only: COMMAND, TEXT, CODE, PROMPT. No behavioural difference. */
     val typeLabel: String = "COMMAND",
     val categoryId: Long,
-    /** Comma-separated tags, optional. */
     val tags: String = "",
     val isFavorite: Boolean = false,
-    /** Masked in lists and previews; keyboard shows only the title. Added in schema v2. */
     @ColumnInfo(defaultValue = "0") val isSensitive: Boolean = false,
     val variablesEnabled: Boolean = true,
-    /** Sends a real Enter key event after a successful insert. Added in schema v2. */
     @ColumnInfo(defaultValue = "0") val pressEnterAfterInsert: Boolean = false,
     val note: String = "",
     val createdAt: Long,
     val updatedAt: Long,
     val lastUsedAt: Long? = null,
-    @ColumnInfo(defaultValue = "0") val useCount: Int = 0
+    @ColumnInfo(defaultValue = "0") val useCount: Int = 0,
+    @ColumnInfo(defaultValue = "0") val customOrder: Int = 0,
+    @ColumnInfo(defaultValue = "") val groupId: String = "",
+    @ColumnInfo(defaultValue = "") val groupTitle: String = "",
+    @ColumnInfo(defaultValue = "0") val groupPinned: Boolean = false
 )
