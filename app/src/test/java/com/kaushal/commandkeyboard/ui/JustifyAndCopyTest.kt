@@ -63,7 +63,7 @@ class JustifyAndCopyTest {
         val root = a.window.decorView
         root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY))
         root.layout(0, 0, 1080, 2340)
-        val groups = find(root, JustifiedChipGroup::class.java)
+        val groups = find(root, JustifiedChipGroup::class.java).filter { it.childCount > 0 } // the variables group is empty here
         assertEquals(2, groups.size)
         groups.forEach { g ->
             val chips = (0 until g.childCount).map { g.getChildAt(it) as Chip }

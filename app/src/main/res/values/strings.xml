@@ -277,4 +277,6 @@
     <string name="sort_short_top">Top</string>
     <string name="sort_short_edited">Edited</string>
     <string name="hint_group_name">Group name</string>
+    <string name="crash_title">Last time the app crashed</string>
+    <string name="crash_copy">Copy</string>
 </resources>

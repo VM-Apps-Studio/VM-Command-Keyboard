@@ -36,10 +36,10 @@ object CrashReport {
         val text = prefs.getString(KEY, null) ?: return
         prefs.edit().remove(KEY).apply()
         MaterialAlertDialogBuilder(activity)
-            .setTitle("पिछली बार ऐप क्रैश हुआ था")
+            .setTitle(R.string.crash_title)
             .setMessage(text.take(1800))
-            .setNegativeButton("बंद करें", null)
-            .setPositiveButton("कॉपी करें") { _, _ ->
+            .setNegativeButton(R.string.action_close, null)
+            .setPositiveButton(R.string.crash_copy) { _, _ ->
                 val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("crash", text))
             }
