@@ -116,7 +116,7 @@ class EditorActivity : BaseActivity() {
         checkType()
     }
 
-    @android.annotation.SuppressLint("ClickableViewAccessibility")
+        @android.annotation.SuppressLint("ClickableViewAccessibility")
     private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> {
         val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
             this.hint = getString(hint)
