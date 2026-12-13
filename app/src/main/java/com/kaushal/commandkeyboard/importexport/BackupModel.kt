@@ -18,7 +18,13 @@ data class BackupItem(
     val createdAt: Long,
     val updatedAt: Long,
     val lastUsedAt: Long?,
-    val useCount: Int
+    val useCount: Int,
+    // Order, groups and pins (older backups do not have these; they restore as "no order, no group, not pinned").
+    val customOrder: Int = 0,
+    val groupId: String = "",
+    val groupTitle: String = "",
+    val groupPinned: Boolean = false,
+    val isPinned: Boolean = false
 )
 
 data class BackupData(

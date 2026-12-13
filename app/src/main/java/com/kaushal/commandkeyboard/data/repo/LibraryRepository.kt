@@ -255,7 +255,9 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
             items = i.map {
                 BackupItem(it.id, it.title, it.content, it.typeLabel, it.categoryId, it.tags, it.isFavorite,
                     it.isSensitive, it.variablesEnabled, it.pressEnterAfterInsert, it.note, it.createdAt,
-                    it.updatedAt, it.lastUsedAt, it.useCount)
+                    it.updatedAt, it.lastUsedAt, it.useCount,
+                    customOrder = it.customOrder, groupId = it.groupId, groupTitle = it.groupTitle,
+                    groupPinned = it.groupPinned, isPinned = it.isPinned)
             },
             settings = settings
         )
@@ -272,7 +274,9 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
         items.insertAll(data.items.map {
             ItemEntity(it.id, it.title, it.content, it.typeLabel, it.categoryId, it.tags, it.isFavorite,
                 it.isSensitive, it.variablesEnabled, it.pressEnterAfterInsert, it.note, it.createdAt,
-                it.updatedAt, it.lastUsedAt, it.useCount)
+                it.updatedAt, it.lastUsedAt, it.useCount,
+                customOrder = it.customOrder, groupId = it.groupId, groupTitle = it.groupTitle,
+                groupPinned = it.groupPinned, isPinned = it.isPinned)
         })
         beforeCommitHook?.invoke()
     }

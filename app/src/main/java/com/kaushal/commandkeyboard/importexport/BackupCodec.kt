@@ -44,7 +44,9 @@ object BackupCodec {
                     .put("isFavorite", i.isFavorite).put("isSensitive", i.isSensitive)
                     .put("variablesEnabled", i.variablesEnabled).put("pressEnterAfterInsert", i.pressEnterAfterInsert)
                     .put("note", i.note).put("createdAt", i.createdAt).put("updatedAt", i.updatedAt)
-                    .put("lastUsedAt", i.lastUsedAt ?: JSONObject.NULL).put("useCount", i.useCount))
+                    .put("lastUsedAt", i.lastUsedAt ?: JSONObject.NULL).put("useCount", i.useCount)
+                    .put("customOrder", i.customOrder).put("groupId", i.groupId).put("groupTitle", i.groupTitle)
+                    .put("groupPinned", i.groupPinned).put("isPinned", i.isPinned))
             }
         })
         root.put("settings", JSONObject().apply { data.settings.forEach { (k, v) -> put(k, v) } })
@@ -128,7 +130,12 @@ object BackupCodec {
                 variablesEnabled = optBool(o, "variablesEnabled", true, w, errors),
                 pressEnterAfterInsert = optBool(o, "pressEnterAfterInsert", false, w, errors),
                 note = note, createdAt = createdAt, updatedAt = updatedAt, lastUsedAt = lastUsed,
-                useCount = optInt(o, "useCount", 0, w, errors).coerceAtLeast(0)
+                useCount = optInt(o, "useCount", 0, w, errors).coerceAtLeast(0),
+                customOrder = optInt(o, "customOrder", 0, w, errors),
+                groupId = optString(o, "groupId", w, errors),
+                groupTitle = optString(o, "groupTitle", w, errors),
+                groupPinned = optBool(o, "groupPinned", false, w, errors),
+                isPinned = optBool(o, "isPinned", false, w, errors)
             )
         }
         val settings = LinkedHashMap<String, String>()
