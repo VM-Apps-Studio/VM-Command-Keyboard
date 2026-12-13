@@ -445,7 +445,7 @@ class MainActivity : BaseActivity() {
             setText(currentTitle)
             setSelection(text.length)
             isSingleLine = true
-            hint = "Group name"
+            hint = getString(R.string.hint_group_name)
         }
         val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
         MaterialAlertDialogBuilder(this)
