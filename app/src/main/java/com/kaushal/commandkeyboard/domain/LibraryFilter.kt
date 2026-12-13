@@ -35,6 +35,21 @@ object LibraryFilter {
             SortOrder.RECENTLY_UPDATED -> compareByDescending { it.item.updatedAt }
         }
         val cmp = if (favoritesFirst && sort != SortOrder.CUSTOM) compareByDescending<ItemRow> { it.item.isFavorite }.then(base) else base
-        return rows.sortedWith(cmp)
+        val sorted = rows.sortedWith(cmp)
+        return pinnedFirst(library, sorted)
+    }
+
+    /**
+     * Pinned commands and pinned groups always come first, in the order the person set by dragging.
+     * No sort (A-Z, recent, ...) can move them.
+     */
+    fun pinnedFirst(library: Library, rows: List<ItemRow>): List<ItemRow> {
+        val pinnedGroups = library.items
+            .filter { it.item.groupId.isNotBlank() && it.item.groupPinned }
+            .map { it.item.groupId }.toSet()
+        fun pinned(r: ItemRow) = r.item.isPinned || (r.item.groupId.isNotBlank() && r.item.groupId in pinnedGroups)
+        val (top, rest) = rows.partition { pinned(it) }
+        if (top.isEmpty()) return rows
+        return top.sortedWith(compareBy<ItemRow> { it.item.customOrder }.thenBy { it.item.id }) + rest
     }
 }

@@ -128,13 +128,15 @@ class EditorActivity : BaseActivity() {
             this.hint = getString(hint)
             val r = dp(12).toFloat(); setBoxCornerRadii(r, r, r, r)
         }
-        val et = TextInputEditText(til.context).apply {
+        val et = (if (mono) android.view.LayoutInflater.from(til.context).inflate(R.layout.field_code, null) as TextInputEditText
+                  else TextInputEditText(til.context)).apply {
             id = View.generateViewId()
             if (multiLine) {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                minLines = if (mono) 6 else 2
-                maxLines = if (mono) 9 else 4
+                // Order matters: isSingleLine = false resets maxLines, so the height limit is set AFTER it.
                 isSingleLine = false
+                minLines = if (mono) 6 else 2
+                maxLines = if (mono) 10 else 4
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
                 // NOTE: do NOT enable scrollbars from code here. A programmatic scrollbar has no thumb
                 // drawable and crashes on a real phone at the first draw (Robolectric never draws it).

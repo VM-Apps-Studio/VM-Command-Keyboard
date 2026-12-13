@@ -53,5 +53,7 @@ data class ItemEntity(
     @ColumnInfo(defaultValue = "0") val customOrder: Int = 0,
     @ColumnInfo(defaultValue = "") val groupId: String = "",
     @ColumnInfo(defaultValue = "") val groupTitle: String = "",
-    @ColumnInfo(defaultValue = "0") val groupPinned: Boolean = false
+    @ColumnInfo(defaultValue = "0") val groupPinned: Boolean = false,
+    /** A single command pinned to the top of Home and Library (groups use [groupPinned]). */
+    @ColumnInfo(defaultValue = "0") val isPinned: Boolean = false
 )

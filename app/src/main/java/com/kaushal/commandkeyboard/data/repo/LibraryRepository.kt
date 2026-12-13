@@ -99,13 +99,14 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
         if (errors.isNotEmpty()) return SaveResult.Invalid(errors)
         return try {
             val now = clock()
+            val nextOrder = (items.getAll().maxOfOrNull { it.customOrder } ?: -1) + 1
             val id = items.insert(
                 ItemEntity(
                     title = draft.title.trim(), content = draft.content, typeLabel = draft.typeLabel,
                     categoryId = draft.categoryId!!, tags = draft.tags.trim(), isFavorite = draft.isFavorite,
                     isSensitive = draft.isSensitive, variablesEnabled = draft.variablesEnabled,
                     pressEnterAfterInsert = draft.pressEnterAfterInsert, note = draft.note,
-                    createdAt = now, updatedAt = now
+                    createdAt = now, updatedAt = now, customOrder = nextOrder
                 )
             )
             SaveResult.Saved(id)
@@ -311,10 +312,31 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
                 customOrder = idx,
                 groupId = if (validGroup) item.groupId else "",
                 groupTitle = if (validGroup) item.groupTitle else "",
-                groupPinned = if (validGroup) item.groupPinned else false
+                groupPinned = if (validGroup) item.groupPinned else false,
+                // A group that dissolved (fewer than 2 members) keeps its pin on the remaining command.
+                isPinned = if (validGroup) false else (item.isPinned || (item.groupId.isNotBlank() && item.groupPinned))
             )
         }
         items.updateAll(normalized)
+    }
+
+    private fun isPinnedEntity(e: ItemEntity) = e.isPinned || (e.groupId.isNotBlank() && e.groupPinned)
+
+    private suspend fun allInCustomOrder(): List<ItemEntity> =
+        items.getAll().sortedWith(compareBy<ItemEntity> { it.customOrder }.thenBy { it.id })
+
+    /** Pinned things first (in their order); something newly pinned goes to the end of the pinned part. */
+    private fun rezone(list: List<ItemEntity>, moved: Set<Long>): List<ItemEntity> {
+        val pinnedOld = list.filter { isPinnedEntity(it) && it.id !in moved }
+        val movedPinned = list.filter { isPinnedEntity(it) && it.id in moved }
+        val movedUnpinned = list.filter { !isPinnedEntity(it) && it.id in moved }
+        val restUnpinned = list.filter { !isPinnedEntity(it) && it.id !in moved }
+        return (pinnedOld + movedPinned + movedUnpinned + restUnpinned).mapIndexed { i, e -> e.copy(customOrder = i) }
+    }
+
+    suspend fun setItemPinned(id: Long, pinned: Boolean) = db.withTransaction {
+        val updated = allInCustomOrder().map { if (it.id == id && it.groupId.isBlank()) it.copy(isPinned = pinned) else it }
+        items.updateAll(rezone(updated, setOf(id)))
     }
 
     suspend fun renameGroup(groupId: String, newTitle: String) = db.withTransaction {
@@ -324,8 +346,9 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
     }
 
     suspend fun setGroupPinned(groupId: String, pinned: Boolean) = db.withTransaction {
-        val updated = items.getAll().filter { it.groupId == groupId }.map { it.copy(groupPinned = pinned) }
-        if (updated.isNotEmpty()) items.updateAll(updated)
+        val updated = allInCustomOrder().map { if (it.groupId == groupId) it.copy(groupPinned = pinned) else it }
+        val moved = updated.filter { it.groupId == groupId }.map { it.id }.toSet()
+        if (moved.isNotEmpty()) items.updateAll(rezone(updated, moved))
     }
 
 

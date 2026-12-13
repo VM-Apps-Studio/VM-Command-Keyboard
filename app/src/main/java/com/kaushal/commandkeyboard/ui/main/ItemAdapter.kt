@@ -46,6 +46,12 @@ sealed class DisplayEntry {
     }
 }
 
+/** Pinned commands and pinned groups live in the top zone; dragging never mixes the two zones. */
+fun DisplayEntry.isPinnedEntry(): Boolean = when (this) {
+    is DisplayEntry.Single -> row.item.isPinned
+    is DisplayEntry.Group -> pinned
+}
+
 class ItemAdapter(
     private val onOpen: (ItemRow) -> Unit,
     private val onCopy: (ItemRow) -> Unit,
@@ -63,8 +69,11 @@ class ItemAdapter(
             if (field != value) {
                 val old = field
                 field = value
-                if (old in entries.indices) notifyItemChanged(old)
-                if (value in entries.indices) notifyItemChanged(value)
+                // Posted: this is changed while a drag is being drawn, and RecyclerView must not be touched then.
+                mainHandler.post {
+                    if (old in entries.indices) notifyItemChanged(old)
+                    if (value in entries.indices) notifyItemChanged(value)
+                }
             }
         }
 
@@ -114,6 +123,7 @@ class ItemAdapter(
         val meta: TextView,
         val copy: ImageButton,
         val more: ImageButton,
+        val pinMark: android.widget.ImageView,
         var resetRunnable: Runnable? = null
     ) : RecyclerView.ViewHolder(root)
 
@@ -140,7 +150,7 @@ class ItemAdapter(
             val badge = text(ctx, "", TextRole.SMALL).apply {
                 setPadding(ctx.dp(8), ctx.dp(2), ctx.dp(8), ctx.dp(2))
             }
-            val pinBtn = iconButton(ctx, android.R.drawable.btn_star_big_off).apply {
+            val pinBtn = iconButton(ctx, R.drawable.ic_pin).apply {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
             }
             val renameBtn = iconButton(ctx, android.R.drawable.ic_menu_edit).apply {
@@ -194,8 +204,18 @@ class ItemAdapter(
             ellipsize = android.text.TextUtils.TruncateAt.END
             textSize = 12f
         }
+        val pinMark = android.widget.ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_pin)
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(16), ctx.dp(16)).apply { marginStart = ctx.dp(6) }
+        }
+        val titleRow = horizontal(ctx).apply {
+            addView(title, lp(0, -2, 1f))
+            addView(pinMark)
+        }
         val texts = vertical(ctx).apply {
-            addView(title)
+            addView(titleRow)
             addView(preview, lp().margins(ctx, top = 6))
             addView(meta, lp().margins(ctx, top = 6))
         }
@@ -226,7 +246,7 @@ class ItemAdapter(
             isClickable = true
             isFocusable = true
         }
-        return SingleHolder(c, title, preview, meta, copy, more)
+        return SingleHolder(c, title, preview, meta, copy, more, pinMark)
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
@@ -243,10 +263,12 @@ class ItemAdapter(
         h.copy.setImageResource(R.drawable.ic_content_copy)
         h.copy.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
 
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dp(1)
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(1)
         h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary else R.color.ck_surface_variant)
-        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
-        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface))
+        h.root.scaleX = if (isMergeTarget) 1.03f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.03f else 1f
+        h.pinMark.visibility = if (row.item.isPinned) View.VISIBLE else View.GONE
 
         h.title.text = highlight(ctx, row.item.title, query)
         h.preview.text = if (row.item.isSensitive) MASK else highlight(ctx, row.item.content.trim(), query)
@@ -265,15 +287,16 @@ class ItemAdapter(
     private fun bindGroup(h: GroupHolder, grp: DisplayEntry.Group, isMergeTarget: Boolean) {
         val ctx = h.root.context
         val isCollapsed = collapsedGroups.contains(grp.groupId)
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dp(2)
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(2)
         h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget || grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant)
-        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, R.color.ck_surface_variant))
-        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
-        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface_variant))
+        h.root.scaleX = if (isMergeTarget) 1.03f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.03f else 1f
 
         h.title.text = grp.title
         h.countBadge.text = "${grp.members.size}"
-        h.pinBtn.setImageResource(if (grp.pinned) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off)
+        h.pinBtn.setImageResource(R.drawable.ic_pin)
+        h.pinBtn.contentDescription = ctx.getString(if (grp.pinned) R.string.action_unpin else R.string.action_pin)
         h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
         h.toggleBtn.rotation = if (isCollapsed) -90f else 90f
 
@@ -298,6 +321,7 @@ class ItemAdapter(
         }
     }
 
+    /** Inside a group only the title and the copy button are shown (no code), to keep groups short. */
     private fun buildMemberCard(ctx: Context, row: ItemRow): View {
         val title = text(ctx, "", TextRole.TITLE).apply {
             maxLines = 1
@@ -305,26 +329,10 @@ class ItemAdapter(
             setTypeface(typeface, Typeface.BOLD)
             text = highlight(ctx, row.item.title, query)
         }
-        val preview = text(ctx, "", TextRole.MONO).apply {
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            textSize = 12.5f
-            setBackgroundColor(ctx.color(R.color.ck_surface_variant))
-            setPadding(ctx.dp(8), ctx.dp(5), ctx.dp(8), ctx.dp(5))
-            text = if (row.item.isSensitive) MASK else highlight(ctx, row.item.content.trim(), query)
-        }
-        val meta = text(ctx, meta(ctx, row), TextRole.SMALL).apply {
-            maxLines = 1
-            textSize = 11.5f
-        }
-        val texts = vertical(ctx).apply {
-            addView(title)
-            addView(preview, lp().margins(ctx, top = 4))
-            addView(meta, lp().margins(ctx, top = 4))
-        }
         val copy = iconButton(ctx, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(ctx.dp(40), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
             imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
+            contentDescription = ctx.getString(R.string.action_copy_item, row.item.title)
             setOnClickListener {
                 onCopy(row)
                 setImageResource(R.drawable.ic_check)
@@ -333,24 +341,23 @@ class ItemAdapter(
         }
         val more = iconButton(ctx, R.drawable.ic_more_vert).apply {
             layoutParams = LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(44))
+            contentDescription = ctx.getString(R.string.action_more)
             imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
             setOnClickListener { onMenu(row, it) }
         }
         val innerRow = horizontal(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(ctx.dp(10), ctx.dp(8), ctx.dp(2), ctx.dp(8))
-            addView(texts, lp(0, -2, 1f))
+            minimumHeight = ctx.dp(48)
+            setPadding(ctx.dp(12), ctx.dp(2), ctx.dp(2), ctx.dp(2))
+            addView(title, lp(0, -2, 1f))
             addView(copy)
             addView(more)
         }
         return card(ctx, innerRow).apply {
             radius = ctx.dp(12).toFloat()
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(4), 0, ctx.dp(4)) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(3), 0, ctx.dp(3)) }
             setOnClickListener { onOpen(row) }
-            setOnLongClickListener {
-                onUngroupItem(row)
-                true
-            }
+            setOnLongClickListener { onMenu(row, it); true }
         }
     }
 

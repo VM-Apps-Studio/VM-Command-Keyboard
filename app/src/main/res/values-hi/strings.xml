@@ -279,4 +279,11 @@
     <string name="hint_group_name">समूह का नाम</string>
     <string name="crash_title">पिछली बार ऐप क्रैश हुआ था</string>
     <string name="crash_copy">कॉपी करें</string>
+    <string name="action_pin">पिन करें</string>
+    <string name="action_unpin">पिन हटाएँ</string>
+    <string name="home_pinned">पिन किए हुए</string>
+    <string name="home_groups">ग्रुप</string>
+    <string name="group_default_name">कमांड ग्रुप</string>
+    <string name="action_ungroup">ग्रुप से बाहर करें</string>
+    <string name="hint_drop_group">ग्रुप बनाने के लिए रुकें</string>
 </resources>

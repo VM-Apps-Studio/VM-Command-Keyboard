@@ -279,4 +279,11 @@
     <string name="hint_group_name">Group name</string>
     <string name="crash_title">Last time the app crashed</string>
     <string name="crash_copy">Copy</string>
+    <string name="action_pin">Pin</string>
+    <string name="action_unpin">Unpin</string>
+    <string name="home_pinned">Pinned</string>
+    <string name="home_groups">Groups</string>
+    <string name="group_default_name">Command Group</string>
+    <string name="action_ungroup">Ungroup</string>
+    <string name="hint_drop_group">Hold to group</string>
 </resources>
