@@ -349,7 +349,7 @@ class MainActivity : BaseActivity() {
                     val pos = recyclerView.getChildAdapterPosition(child)
                     if (pos == RecyclerView.NO_POSITION) continue
                     val childMid = (child.top + child.bottom) / 2f
-                    if (abs(centerY - childMid) < child.height * 0.28f) {
+                    if (abs(centerY - childMid) < child.height * 0.36f) {
                         overlapped = pos
                         break
                     }
@@ -359,12 +359,12 @@ class MainActivity : BaseActivity() {
                     hoverCandidate = overlapped
                     hoverReady = false
                     adapter.mergeTargetPosition = -1
-                    if (overlapped >= 0) handler.postDelayed(hoverRunnable, 420L)
+                    if (overlapped >= 0) handler.postDelayed(hoverRunnable, 220L)
                 }
             }
 
             override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
-                if (hoverReady) return false
+                if (hoverReady || hoverCandidate >= 0) return false
                 val from = viewHolder.bindingAdapterPosition
                 val to = target.bindingAdapterPosition
                 if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
@@ -668,36 +668,92 @@ class MainActivity : BaseActivity() {
         }
     }
 
+    private var catDragList = mutableListOf<CategoryEntity>()
+    private var isCatDragging = false
+
     private fun renderCategoriesTab(lib: Library) {
+        if (isCatDragging) return
         categoriesContainer.removeAllViews()
-        categoriesContainer.addView(button(this, R.string.action_add_category) { askCategoryName(null) }, lp(-2, -2).margins(this, bottom = 8))
-        lib.categories.forEachIndexed { index, c ->
-            val info = vertical(this).apply {
-                addView(text(this@MainActivity, c.name, TextRole.TITLE))
+        categoriesContainer.addView(button(this, R.string.action_add_category) { askCategoryName(null) }, lp(-2, -2).margins(this, bottom = 6))
+        categoriesContainer.addView(text(this, R.string.categories_help, TextRole.SMALL), lp().margins(this, bottom = 8))
+
+        catDragList = lib.categories.toMutableList()
+        val catAdapter = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount(): Int = catDragList.size
+            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val info = vertical(this@MainActivity).apply {
+                    addView(text(this@MainActivity, "", TextRole.TITLE))
+                    addView(text(this@MainActivity, "", TextRole.SMALL))
+                }
+                val rowActions = horizontal(this@MainActivity).apply {
+                    addView(button(this@MainActivity, R.string.action_open, ButtonStyle.TEXT) {})
+                    addView(button(this@MainActivity, R.string.action_rename, ButtonStyle.TEXT) {})
+                    addView(button(this@MainActivity, R.string.action_deactivate, ButtonStyle.TEXT) {})
+                }
+                val col = vertical(this@MainActivity).apply {
+                    setPadding(dp(16), dp(10), dp(12), dp(6))
+                    addView(info)
+                    addView(rowActions)
+                }
+                val cView = card(this@MainActivity, col).apply {
+                    layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(8)) }
+                }
+                return object : RecyclerView.ViewHolder(cView) {}
+            }
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                val c = catDragList[position]
+                val cardV = holder.itemView as com.google.android.material.card.MaterialCardView
+                val col = cardV.getChildAt(0) as LinearLayout
+                val info = col.getChildAt(0) as LinearLayout
+                val rowActions = col.getChildAt(1) as LinearLayout
+                val titleTv = info.getChildAt(0) as TextView
+                val subTv = info.getChildAt(1) as TextView
+                titleTv.text = c.name
                 val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
-                addView(text(this@MainActivity, getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status, TextRole.SMALL))
-            }
-            val up = ItemAdapter.iconButton(this, R.drawable.ic_arrow_back).apply {
-                rotation = 90f; isEnabled = index > 0
-                setOnClickListener { lifecycleScope.launch { ckApp.library.moveCategory(c.id, -1) } }
-            }
-            val down = ItemAdapter.iconButton(this, R.drawable.ic_arrow_back).apply {
-                rotation = -90f; isEnabled = index < lib.categories.size - 1
-                setOnClickListener { lifecycleScope.launch { ckApp.library.moveCategory(c.id, 1) } }
-            }
-            val top = horizontal(this).apply { addView(info, lp(0, -2, 1f)); addView(up); addView(down) }
-            val rowActions = horizontal(this).apply {
-                addView(button(this@MainActivity, R.string.action_open, ButtonStyle.TEXT) {
+                subTv.text = getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status
+
+                (rowActions.getChildAt(0) as android.widget.Button).setOnClickListener {
                     vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
-                })
-                addView(button(this@MainActivity, R.string.action_rename, ButtonStyle.TEXT) { askCategoryName(c) })
-                addView(button(this@MainActivity, if (c.isActive) R.string.action_deactivate else R.string.action_activate, ButtonStyle.TEXT) {
-                    lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) }
-                })
+                }
+                (rowActions.getChildAt(1) as android.widget.Button).setOnClickListener { askCategoryName(c) }
+                val toggleB = rowActions.getChildAt(2) as android.widget.Button
+                toggleB.setText(if (c.isActive) R.string.action_deactivate else R.string.action_activate)
+                toggleB.setOnClickListener { lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) } }
             }
-            val col = vertical(this).apply { setPadding(dp(16), dp(8), dp(8), dp(4)); addView(top); addView(rowActions) }
-            categoriesContainer.addView(card(this, col), lp().margins(this@MainActivity, bottom = 8))
         }
+
+        val catRv = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(this@MainActivity)
+            this.adapter = catAdapter
+            isNestedScrollingEnabled = false
+        }
+        ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            override fun isLongPressDragEnabled(): Boolean = true
+            override fun onSelectedChanged(vh: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(vh, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG) {
+                    isCatDragging = true
+                    vh?.itemView?.alpha = 0.85f
+                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && isCatDragging) {
+                    vh?.itemView?.alpha = 1f
+                    isCatDragging = false
+                    val orderedIds = catDragList.map { it.id }
+                    lifecycleScope.launch { ckApp.library.saveCategoryOrder(orderedIds) }
+                }
+            }
+            override fun onMove(rv: RecyclerView, vh: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+                val from = vh.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                val moved = catDragList.removeAt(from)
+                catDragList.add(to, moved)
+                catAdapter.notifyItemMoved(from, to)
+                return true
+            }
+            override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
+        }).attachToRecyclerView(catRv)
+
+        categoriesContainer.addView(catRv, lp())
     }
 
     private fun askCategoryName(existing: CategoryEntity?) {

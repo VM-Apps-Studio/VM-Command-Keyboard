@@ -328,4 +328,14 @@ class LibraryRepository(private val db: AppDatabase, private val clock: () -> Lo
         if (updated.isNotEmpty()) items.updateAll(updated)
     }
 
+
+    suspend fun saveCategoryOrder(orderedIds: List<Long>) = db.withTransaction {
+        val current = categories.getAll().associateBy { it.id }
+        orderedIds.forEachIndexed { idx, id ->
+            current[id]?.let { cat ->
+                if (cat.sortOrder != idx) categories.update(cat.copy(sortOrder = idx))
+            }
+        }
+    }
+
 }

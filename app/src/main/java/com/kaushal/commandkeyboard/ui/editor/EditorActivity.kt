@@ -128,7 +128,6 @@ class EditorActivity : BaseActivity() {
                 inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
                 minLines = if (mono) 6 else 2
                 maxLines = if (mono) 9 else 4
-                if (mono) maxHeight = dp(210)
                 isSingleLine = false
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
                 isVerticalScrollBarEnabled = true
