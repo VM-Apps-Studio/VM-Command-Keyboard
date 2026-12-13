@@ -120,7 +120,7 @@ class EditorActivity : BaseActivity() {
     private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> {
         val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
             this.hint = getString(hint)
-            boxCornerRadii = floatArrayOf(dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat(), dp(12).toFloat())
+            val r = dp(12).toFloat(); setBoxCornerRadii(r, r, r, r)
         }
         val et = TextInputEditText(til.context).apply {
             id = View.generateViewId()
