@@ -83,7 +83,7 @@ class EditorActivity : BaseActivity() {
         try {
             buildForm()
         } catch (t: Throwable) {
-            android.util.Log.e("EditorCrash", "Crash in EditorActivity", t)
+            com.kaushal.commandkeyboard.CrashReport.record(this, t)
             body.removeAllViews()
             body.addView(text(this, "CRASH: " + t.toString() + "\n" + t.stackTraceToString().take(800), TextRole.MONO))
         }
@@ -136,9 +136,8 @@ class EditorActivity : BaseActivity() {
                 maxLines = if (mono) 9 else 4
                 isSingleLine = false
                 gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                isVerticalScrollBarEnabled = true
-                isScrollbarFadingEnabled = false
-                overScrollMode = View.OVER_SCROLL_ALWAYS
+                // NOTE: do NOT enable scrollbars from code here. A programmatic scrollbar has no thumb
+                // drawable and crashes on a real phone at the first draw (Robolectric never draws it).
                 setOnTouchListener { v, event ->
                     val tv = v as? android.widget.TextView
                     if (tv != null && (tv.canScrollVertically(1) || tv.canScrollVertically(-1))) {

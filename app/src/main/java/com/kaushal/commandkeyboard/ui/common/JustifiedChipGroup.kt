@@ -31,7 +31,19 @@ class JustifiedChipGroup(context: Context) : ChipGroup(context) {
         }
     }
 
+    private var useFallback = false
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        if (useFallback) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
+        try { measureJustified(widthMeasureSpec, heightMeasureSpec) }
+        catch (t: Throwable) {
+            // Never let a layout problem kill the app: fall back to the normal ChipGroup layout.
+            useFallback = true; slots.clear()
+            super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+        }
+    }
+
+    private fun measureJustified(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val widthMode = MeasureSpec.getMode(widthMeasureSpec)
         val widthSize = MeasureSpec.getSize(widthMeasureSpec)
         if (widthMode == MeasureSpec.UNSPECIFIED) { super.onMeasure(widthMeasureSpec, heightMeasureSpec); return }
@@ -68,9 +80,11 @@ class JustifiedChipGroup(context: Context) : ChipGroup(context) {
     }
 
     override fun onLayout(sizeChanged: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        if (useFallback) { super.onLayout(sizeChanged, left, top, right, bottom); return }
         val rtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
         val width = right - left
         for (s in slots) {
+            if (s.view.parent !== this) continue
             val l = if (rtl) width - s.x - s.w else s.x
             s.view.layout(l, s.y, l + s.w, s.y + s.h)
         }

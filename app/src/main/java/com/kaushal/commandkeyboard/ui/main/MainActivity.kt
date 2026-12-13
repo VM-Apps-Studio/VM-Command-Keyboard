@@ -97,6 +97,7 @@ class MainActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.decorView.post { com.kaushal.commandkeyboard.CrashReport.showIfAny(this) }
         actions = ItemActions(this) { root }
         root = FrameLayout(this)
         val column = vertical(this)

@@ -18,6 +18,7 @@ class CkApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        CrashReport.install(this)
         AppearanceManager.applyAll(settings)
         appScope.launch(Dispatchers.IO) { library.seedDefaultCategoriesIfEmpty() }
     }
