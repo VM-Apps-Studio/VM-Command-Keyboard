@@ -80,7 +80,13 @@ class EditorActivity : BaseActivity() {
         body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(24)) }
         val scroll = ScrollView(this).apply { addView(body) }
         setScreen(if (itemId == null) R.string.screen_add_item else R.string.screen_edit_item, true, scroll)
-        buildForm()
+        try {
+            buildForm()
+        } catch (t: Throwable) {
+            android.util.Log.e("EditorCrash", "Crash in EditorActivity", t)
+            body.removeAllViews()
+            body.addView(text(this, "CRASH: " + t.toString() + "\n" + t.stackTraceToString().take(800), TextRole.MONO))
+        }
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (!hasChanges()) { finish(); return }
@@ -168,14 +174,14 @@ class EditorActivity : BaseActivity() {
         counter = text(this, "", TextRole.SMALL).also { body.addView(it, lp().margins(this, top = 4)) }
 
         section(R.string.vars_detected)
-        varsGroup = ChipGroup(this).also { body.addView(it, lp()) }
+        varsGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).also { body.addView(it, lp()) }
         varsEmpty = text(this, R.string.vars_none, TextRole.SMALL).also { body.addView(it, lp()) }
         warnings = text(this, "", TextRole.SMALL).apply { setTextColor(color(R.color.ck_error)) }.also { body.addView(it, lp().margins(this, top = 4)) }
         body.addView(button(this, R.string.action_preview_samples, ButtonStyle.OUTLINED) { previewWithSamples() }, lp(-2, -2).margins(this, top = 8))
         body.addView(text(this, R.string.vars_help, TextRole.SMALL), lp().margins(this, top = 4))
 
         section(R.string.field_type)
-        typeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        typeGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         ItemType.entries.forEach { t ->
             typeGroup.addView(Chip(this).apply {
                 id = View.generateViewId(); tag = t; text = Labels.type(this@EditorActivity, t); isCheckable = true
@@ -185,7 +191,7 @@ class EditorActivity : BaseActivity() {
         body.addView(typeGroup, lp())
 
         section(R.string.field_category)
-        categoryGroup = ChipGroup(this).apply { isSingleSelection = true }
+        categoryGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).apply { isSingleSelection = true }
         body.addView(categoryGroup, lp())
         categoryError = text(this, "", TextRole.SMALL).apply { setTextColor(color(R.color.ck_error)); visibility = View.GONE }
         body.addView(categoryError, lp())
