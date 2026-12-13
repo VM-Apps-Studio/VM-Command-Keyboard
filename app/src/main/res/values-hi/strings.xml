@@ -272,4 +272,8 @@
     <string name="action_copy_item">%1$s कॉपी करें</string>
     <string name="copy_fill_title">कॉपी के लिए मान भरें</string>
     <string name="sort_chip_desc">क्रम: %1$s। बदलने के लिए दबाएँ।</string>
+    <string name="sort_short_az">अ–ज्ञ</string>
+    <string name="sort_short_used">हाल का</string>
+    <string name="sort_short_top">शीर्ष</string>
+    <string name="sort_short_edited">संपादित</string>
 </resources>
