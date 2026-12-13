@@ -694,26 +694,45 @@ class MainActivity : BaseActivity() {
         val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: getString(R.string.group_default_name)
         val pinned = members.any { it.item.groupPinned }
 
+        val onBand = color(R.color.ck_on_primary_container)
         val titleView = text(this, title, TextRole.TITLE).apply {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
+            textSize = 17f
+            setTextColor(onBand)
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
             setOnClickListener { askGroupRename(gid, title) }
         }
         val pinBtn = ItemAdapter.iconButton(this, R.drawable.ic_pin).apply {
             contentDescription = getString(if (pinned) R.string.action_unpin else R.string.action_pin)
             layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_primary_container))
             setOnClickListener { lifecycleScope.launch { ckApp.library.setGroupPinned(gid, !pinned) } }
+        }
+        val editBtn = ItemAdapter.iconButton(this, R.drawable.ic_edit).apply {
+            contentDescription = getString(R.string.hint_group_name)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            imageTintList = android.content.res.ColorStateList.valueOf(onBand)
+            setOnClickListener { askGroupRename(gid, title) }
         }
         val header = horizontal(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(8), dp(4))
+            minimumHeight = dp(44)
+            setBackgroundColor(color(R.color.ck_primary_container))
+            setPadding(dp(14), dp(2), dp(4), dp(2))
             addView(titleView, lp(0, -2, 1f))
+            addView(editBtn)
             addView(pinBtn)
         }
-        val col = vertical(this).apply {
-            setPadding(dp(6), 0, dp(6), dp(6))
-            addView(header)
+        val rows = vertical(this).apply {
+            setPadding(dp(6), dp(6), dp(6), dp(6))
             members.forEach { m -> addView(buildHomeMemberRow(m)) }
+        }
+        val col = vertical(this).apply {
+            addView(header)
+            addView(rows)
         }
         return card(this, col).apply {
             radius = dp(18).toFloat()

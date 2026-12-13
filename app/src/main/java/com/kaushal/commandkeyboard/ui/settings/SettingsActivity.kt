@@ -43,6 +43,13 @@ class SettingsActivity : BaseActivity() {
         build()
     }
 
+    /** Language changed: redraw this screen in place (no restart, no flash). */
+    override fun onLocaleChanged() {
+        toolbar.setTitle(R.string.screen_settings)
+        body.removeAllViews()
+        build()
+    }
+
     private fun header(res: Int) = body.addView(text(this, res, TextRole.TITLE), lp().margins(this, top = 24, bottom = 8))
 
     private fun toggle(options: List<Pair<Int, Boolean>>, onPick: (Int) -> Unit): MaterialButtonToggleGroup {

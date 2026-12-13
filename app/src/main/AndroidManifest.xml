@@ -18,7 +18,7 @@
         tools:targetApi="34">
 
         <activity
-            android:name=".ui.main.MainActivity"
+            android:name=".ui.main.MainActivity" android:configChanges="locale|layoutDirection"
             android:exported="true"
             android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
@@ -27,16 +27,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".ui.editor.EditorActivity" android:exported="false"
+        <activity android:name=".ui.editor.EditorActivity" android:configChanges="locale|layoutDirection" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.preview.PreviewActivity" android:exported="false" />
-        <activity android:name=".ui.categories.CategoriesActivity" android:exported="false" />
-        <activity android:name=".ui.importexport.ImportExportActivity" android:exported="false" />
-        <activity android:name=".ui.onboarding.OnboardingActivity" android:exported="false"
+        <activity android:name=".ui.preview.PreviewActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
+        <activity android:name=".ui.categories.CategoriesActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
+        <activity android:name=".ui.importexport.ImportExportActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
+        <activity android:name=".ui.onboarding.OnboardingActivity" android:configChanges="locale|layoutDirection" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.about.AboutActivity" android:exported="false" />
+        <activity android:name=".ui.about.AboutActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
         <!-- Exported because the system keyboard settings open it (method.xml settingsActivity). -->
-        <activity android:name=".ui.settings.SettingsActivity" android:exported="true" />
+        <activity android:name=".ui.settings.SettingsActivity" android:configChanges="locale|layoutDirection" android:exported="true" />
 
         <service
             android:name=".ime.CommandKeyboardService"

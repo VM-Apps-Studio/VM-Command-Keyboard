@@ -142,28 +142,39 @@ class ItemAdapter(
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val ctx = parent.context
         if (viewType == 1) {
+            // The group name sits on its own tinted band (same colours in light and dark mode), so it stands
+            // out from the commands inside the group.
+            val onBand = ContextCompat.getColor(ctx, R.color.ck_on_primary_container)
             val title = text(ctx, "", TextRole.TITLE).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
                 setTypeface(typeface, Typeface.BOLD)
+                textSize = 17f
+                setTextColor(onBand)
             }
             val badge = text(ctx, "", TextRole.SMALL).apply {
-                setPadding(ctx.dp(8), ctx.dp(2), ctx.dp(8), ctx.dp(2))
+                setPadding(ctx.dp(6), ctx.dp(2), ctx.dp(6), ctx.dp(2))
+                setTextColor(onBand)
             }
             val pinBtn = iconButton(ctx, R.drawable.ic_pin).apply {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
             }
-            val renameBtn = iconButton(ctx, android.R.drawable.ic_menu_edit).apply {
+            val renameBtn = iconButton(ctx, R.drawable.ic_edit).apply {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
-                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
+                imageTintList = ColorStateList.valueOf(onBand)
             }
             val toggleBtn = iconButton(ctx, R.drawable.ic_arrow_back).apply {
                 layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
-                imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
+                imageTintList = ColorStateList.valueOf(onBand)
             }
             val header = horizontal(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(6), ctx.dp(6))
+                minimumHeight = ctx.dp(44)
+                setBackgroundColor(ContextCompat.getColor(ctx, R.color.ck_primary_container))
+                setPadding(ctx.dp(14), ctx.dp(2), ctx.dp(4), ctx.dp(2))
                 addView(title, lp(0, -2, 1f))
                 addView(badge, lp(-2, -2).margins(ctx, end = 4))
                 addView(pinBtn)
@@ -171,7 +182,7 @@ class ItemAdapter(
                 addView(toggleBtn)
             }
             val childrenBox = vertical(ctx).apply {
-                setPadding(ctx.dp(8), 0, ctx.dp(8), ctx.dp(8))
+                setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(8))
             }
             val col = vertical(ctx).apply {
                 addView(header)
@@ -297,7 +308,7 @@ class ItemAdapter(
         h.countBadge.text = "${grp.members.size}"
         h.pinBtn.setImageResource(R.drawable.ic_pin)
         h.pinBtn.contentDescription = ctx.getString(if (grp.pinned) R.string.action_unpin else R.string.action_pin)
-        h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant))
+        h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_primary_container))
         h.toggleBtn.rotation = if (isCollapsed) -90f else 90f
 
         h.title.setOnClickListener { onRenameGroup(grp.groupId, grp.title) }

@@ -44,4 +44,16 @@ abstract class BaseActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
     }
+
+    /**
+     * Screens declare android:configChanges="locale|layoutDirection", so changing the language does NOT
+     * restart them (no flash). They get this call instead and refresh their texts.
+     */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        onLocaleChanged()
+    }
+
+    /** Default: rebuild the screen once. Screens that can refresh in place (Settings) override this. */
+    protected open fun onLocaleChanged() { recreate() }
 }
