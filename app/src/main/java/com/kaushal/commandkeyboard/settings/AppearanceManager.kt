@@ -16,17 +16,19 @@ object AppearanceManager {
     }
 
     fun applyLanguage(lang: String) {
+        // Setting the same language again makes Android recreate screens (a flicker), so only act on a real change.
+        val current = AppCompatDelegate.getApplicationLocales().toLanguageTags()
+        if (current.equals(lang, ignoreCase = true) || current.startsWith("$lang-", ignoreCase = true)) return
         AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(lang))
     }
 
     fun applyTheme(mode: ThemeMode) {
-        AppCompatDelegate.setDefaultNightMode(
-            when (mode) {
-                ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
-                ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
-                ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
-            }
-        )
+        val wanted = when (mode) {
+            ThemeMode.SYSTEM -> AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM
+            ThemeMode.LIGHT -> AppCompatDelegate.MODE_NIGHT_NO
+            ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
+        }
+        if (AppCompatDelegate.getDefaultNightMode() != wanted) AppCompatDelegate.setDefaultNightMode(wanted)
     }
 
     /** For the InputMethodService: a context with the chosen language and day/night resources. */

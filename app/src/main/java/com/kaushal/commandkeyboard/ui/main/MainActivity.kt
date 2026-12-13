@@ -76,7 +76,8 @@ class MainActivity : BaseActivity() {
     private lateinit var homeContainer: LinearLayout
     private lateinit var homeScroll: ScrollView
     private lateinit var libraryPane: LinearLayout
-    private lateinit var categoriesScroll: ScrollView
+    private lateinit var categoriesScroll: LinearLayout
+    private var catRvView: RecyclerView? = null
     private lateinit var categoriesContainer: LinearLayout
     private lateinit var nav: BottomNavigationView
     private lateinit var fab: FloatingActionButton
@@ -111,9 +112,9 @@ class MainActivity : BaseActivity() {
 
         libraryPane = buildLibraryPane()
 
-        categoriesScroll = ScrollView(this)
-        categoriesContainer = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(96)) }
-        categoriesScroll.addView(categoriesContainer)
+        categoriesScroll = vertical(this)
+        categoriesContainer = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(4)) }
+        categoriesScroll.addView(categoriesContainer, lp())
 
         val panes = FrameLayout(this).apply {
             addView(homeScroll, FrameLayout.LayoutParams(-1, -1))
@@ -315,7 +316,11 @@ class MainActivity : BaseActivity() {
             onUngroupItem = { row -> confirmOrUngroup(row) },
             onStartDrag = { vh -> homeTouchHelper.startDrag(vh) }
         )
-        homeList = RecyclerView(this).apply {
+        homeList = object : RecyclerView(this@MainActivity) {
+            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(Int.MAX_VALUE shr 2, View.MeasureSpec.AT_MOST))
+            }
+        }.apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             this.adapter = this@MainActivity.homeAdapter
             isNestedScrollingEnabled = false
@@ -859,7 +864,8 @@ class MainActivity : BaseActivity() {
         val catRv = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             this.adapter = catAdapter
-            isNestedScrollingEnabled = false
+            clipToPadding = false
+            setPadding(dp(16), 0, dp(16), dp(96))
         }
         ItemTouchHelper(object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled(): Boolean = true
@@ -887,16 +893,15 @@ class MainActivity : BaseActivity() {
             override fun onSwiped(vh: RecyclerView.ViewHolder, dir: Int) {}
         }).attachToRecyclerView(catRv)
 
-        categoriesContainer.addView(catRv, lp())
+        catRvView?.let { categoriesScroll.removeView(it) }
+        catRvView = catRv
+        categoriesScroll.addView(catRv, lp(h = 0, weight = 1f))
 
         val freshId = highlightCategoryId
         if (freshId > 0) {
             val idx = catDragList.indexOfFirst { it.id == freshId }
             if (idx >= 0) {
-                catRv.post {
-                    val v = catRv.layoutManager?.findViewByPosition(idx)
-                    if (v != null) categoriesScroll.smoothScrollTo(0, (catRv.top + v.top - dp(8)).coerceAtLeast(0))
-                }
+                catRv.post { catRv.smoothScrollToPosition(idx) }
                 catRv.postDelayed({
                     highlightCategoryId = -1L
                     if (catRv.isAttachedToWindow) catAdapter.notifyDataSetChanged()

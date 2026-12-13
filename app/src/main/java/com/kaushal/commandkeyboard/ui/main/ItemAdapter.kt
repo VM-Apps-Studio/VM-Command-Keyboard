@@ -165,7 +165,7 @@ class ItemAdapter(
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(6), ctx.dp(6))
                 addView(title, lp(0, -2, 1f))
-                addView(badge, lp().margins(ctx, end = 4))
+                addView(badge, lp(-2, -2).margins(ctx, end = 4))
                 addView(pinBtn)
                 addView(renameBtn)
                 addView(toggleBtn)
