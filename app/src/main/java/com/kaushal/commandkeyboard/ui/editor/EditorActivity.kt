@@ -175,7 +175,7 @@ class EditorActivity : BaseActivity() {
         body.addView(text(this, R.string.vars_help, TextRole.SMALL), lp().margins(this, top = 4))
 
         section(R.string.field_type)
-        typeGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
+        typeGroup = ChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         ItemType.entries.forEach { t ->
             typeGroup.addView(Chip(this).apply {
                 id = View.generateViewId(); tag = t; text = Labels.type(this@EditorActivity, t); isCheckable = true
@@ -185,7 +185,7 @@ class EditorActivity : BaseActivity() {
         body.addView(typeGroup, lp())
 
         section(R.string.field_category)
-        categoryGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).apply { isSingleSelection = true }
+        categoryGroup = ChipGroup(this).apply { isSingleSelection = true }
         body.addView(categoryGroup, lp())
         categoryError = text(this, "", TextRole.SMALL).apply { setTextColor(color(R.color.ck_error)); visibility = View.GONE }
         body.addView(categoryError, lp())
