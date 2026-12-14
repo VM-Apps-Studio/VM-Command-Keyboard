@@ -397,7 +397,8 @@ class MainActivity : BaseActivity() {
                 val top = viewHolder.itemView.top + dY
                 val bottom = top + viewHolder.itemView.height
                 var best: String? = null
-                var bestRatio = 0.55f                          // more than half covered
+                var bestRatio = 0f
+                val dragHeight = viewHolder.itemView.height.toFloat()
                 for (i in 0 until recyclerView.childCount) {
                     val child = recyclerView.getChildAt(i)
                     if (child === viewHolder.itemView) continue
@@ -406,8 +407,12 @@ class MainActivity : BaseActivity() {
                     val other = entries.getOrNull(pos) ?: continue
                     if (other.isPinnedEntry() != dragged.isPinnedEntry()) continue
                     val overlap = minOf(bottom, child.bottom.toFloat()) - maxOf(top, child.top.toFloat())
-                    val ratio = overlap / child.height
-                    if (ratio >= bestRatio) { bestRatio = ratio; best = other.stableId }
+                    // Measured against the smaller of the two cards: a group (however many commands it holds)
+                    // is tall, so measuring against its whole height could never reach "half covered".
+                    val ratio = overlap / minOf(child.height.toFloat(), dragHeight)
+                    // Touching the edge of a group is enough; on a single card more than half must be covered.
+                    val needed = if (other is DisplayEntry.Group) 0.3f else 0.55f
+                    if (ratio >= needed && ratio > bestRatio) { bestRatio = ratio; best = other.stableId }
                 }
                 if (best != hoverId) {
                     handler.removeCallbacks(hoverRunnable)
