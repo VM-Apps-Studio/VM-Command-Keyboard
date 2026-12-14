@@ -313,7 +313,7 @@
     <string name="preview_light">लाइट</string>
     <string name="preview_dark">डार्क</string>
     <string name="preview_sample_title">उदाहरण कमांड</string>
-    <string name="preview_sample_body">git status --short</string>
+    <string name="preview_sample_body">कमांड: git status --short</string>
     <string name="preview_sample_chip">चयनित</string>
     <string name="preview_sample_button">इंसर्ट</string>
     <string name="preview_sample_hindi">हिंदी और English एक साथ</string>

@@ -69,7 +69,7 @@ class ComponentGalleryActivity : BaseActivity() {
             val til = TextInputLayout(this@ComponentGalleryActivity, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
                 hint = getString(R.string.field_title)
             }
-            til.addView(TextInputEditText(til.context).apply { setText("Sample input") })
+            til.addView(TextInputEditText(til.context).apply { setText(R.string.preview_sample_title) })
             addView(til, lp().margins(this@ComponentGalleryActivity, top = 12))
 
             addView(MaterialSwitch(this@ComponentGalleryActivity).apply {
