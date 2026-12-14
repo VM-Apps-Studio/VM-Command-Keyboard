@@ -9,7 +9,6 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
@@ -29,9 +28,6 @@ import com.kaushal.commandkeyboard.ui.common.highlight
 import com.kaushal.commandkeyboard.ui.common.horizontal
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
-import com.kaushal.commandkeyboard.ui.common.onPrimaryContainerColor
-import com.kaushal.commandkeyboard.ui.common.primaryColor
-import com.kaushal.commandkeyboard.ui.common.primaryContainerColor
 import com.kaushal.commandkeyboard.ui.common.text
 import com.kaushal.commandkeyboard.ui.common.vertical
 
@@ -95,7 +91,7 @@ class ItemAdapter(
             if (gid.isNotBlank() && (groupedMap[gid]?.size ?: 0) >= 2) {
                 if (usedGroups.add(gid)) {
                     val members = groupedMap[gid]!!
-                    val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: ""
+                    val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: "Command Group"
                     val pinned = members.any { it.item.groupPinned }
                     entries.add(DisplayEntry.Group(gid, title, pinned, members))
                 }
@@ -127,7 +123,7 @@ class ItemAdapter(
         val meta: TextView,
         val copy: ImageButton,
         val more: ImageButton,
-        val pinMark: ImageView,
+        val pinMark: android.widget.ImageView,
         var resetRunnable: Runnable? = null
     ) : RecyclerView.ViewHolder(root)
 
@@ -145,14 +141,15 @@ class ItemAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val ctx = parent.context
-        val touchMin = ctx.dimen(R.dimen.touch_min)
-        val padH = ctx.dimen(R.dimen.space_screen_horizontal)
-
         if (viewType == 1) {
-            val onBand = ctx.onPrimaryContainerColor()
+            // The group name sits on its own tinted band (same colours in light and dark mode), so it stands
+            // out from the commands inside the group.
+            val onBand = ContextCompat.getColor(ctx, R.color.ck_on_primary_container)
             val title = text(ctx, "", TextRole.TITLE).apply {
                 maxLines = 1
                 ellipsize = android.text.TextUtils.TruncateAt.END
+                setTypeface(typeface, Typeface.BOLD)
+                textSize = 17f
                 setTextColor(onBand)
             }
             val badge = text(ctx, "", TextRole.SMALL).apply {
@@ -160,23 +157,24 @@ class ItemAdapter(
                 setTextColor(onBand)
             }
             val pinBtn = iconButton(ctx, R.drawable.ic_pin).apply {
-                layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
             }
             val renameBtn = iconButton(ctx, R.drawable.ic_edit).apply {
-                contentDescription = ctx.getString(R.string.hint_group_name)
-                layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
                 imageTintList = ColorStateList.valueOf(onBand)
             }
             val toggleBtn = iconButton(ctx, R.drawable.ic_arrow_back).apply {
-                contentDescription = ctx.getString(R.string.action_more)
-                layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
+                layoutParams = LinearLayout.LayoutParams(ctx.dp(36), ctx.dp(36))
+                setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
                 imageTintList = ColorStateList.valueOf(onBand)
             }
             val header = horizontal(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
-                minimumHeight = touchMin
-                setBackgroundColor(ctx.primaryContainerColor())
-                setPadding(padH, ctx.dp(4), ctx.dp(4), ctx.dp(4))
+                minimumHeight = ctx.dp(44)
+                setBackgroundColor(ContextCompat.getColor(ctx, R.color.ck_primary_container))
+                setPadding(ctx.dp(14), ctx.dp(2), ctx.dp(4), ctx.dp(2))
                 addView(title, lp(0, -2, 1f))
                 addView(badge, lp(-2, -2).margins(ctx, end = 4))
                 addView(pinBtn)
@@ -184,17 +182,17 @@ class ItemAdapter(
                 addView(toggleBtn)
             }
             val childrenBox = vertical(ctx).apply {
-                setPadding(ctx.dp(8), ctx.dp(8), ctx.dp(8), ctx.dp(8))
+                setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(8))
             }
             val col = vertical(ctx).apply {
                 addView(header)
                 addView(childrenBox)
             }
             val root = card(ctx, col).apply {
-                radius = ctx.resources.getDimension(R.dimen.radius_large)
+                radius = ctx.dp(18).toFloat()
                 strokeWidth = ctx.dp(2)
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
-                    setMargins(padH, ctx.dp(6), padH, ctx.dp(6))
+                    setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
                 }
             }
             return GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, childrenBox)
@@ -203,20 +201,23 @@ class ItemAdapter(
         val title = text(ctx, "", TextRole.TITLE).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, Typeface.BOLD)
         }
         val preview = text(ctx, "", TextRole.MONO).apply {
             maxLines = 2
             ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = 13f
             setBackgroundColor(ctx.color(R.color.ck_surface_variant))
             setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(6))
         }
         val meta = text(ctx, "", TextRole.SMALL).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            textSize = 12f
         }
-        val pinMark = ImageView(ctx).apply {
+        val pinMark = android.widget.ImageView(ctx).apply {
             setImageResource(R.drawable.ic_pin)
-            imageTintList = ColorStateList.valueOf(ctx.primaryColor())
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
             visibility = View.GONE
             layoutParams = LinearLayout.LayoutParams(ctx.dp(16), ctx.dp(16)).apply { marginStart = ctx.dp(6) }
         }
@@ -230,27 +231,28 @@ class ItemAdapter(
             addView(meta, lp().margins(ctx, top = 6))
         }
         val copy = iconButton(ctx, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin).apply {
-                marginStart = ctx.dp(8)
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(42), ctx.dimen(R.dimen.touch_min)).apply {
+                marginStart = ctx.dp(6)
             }
-            imageTintList = ColorStateList.valueOf(ctx.primaryColor())
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
         }
         val more = iconButton(ctx, R.drawable.ic_more_vert).apply {
             contentDescription = ctx.getString(R.string.action_more)
-            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
-            imageTintList = ColorStateList.valueOf(ctx.color(R.color.ck_on_surface_variant))
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(34), ctx.dimen(R.dimen.touch_min))
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
         }
         val row = horizontal(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(padH, ctx.dp(12), ctx.dp(4), ctx.dp(12))
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.dp(102)
+            setPadding(ctx.dp(14), ctx.dp(10), ctx.dp(4), ctx.dp(10))
             addView(texts, lp(0, -2, 1f))
             addView(copy)
             addView(more)
         }
         val c = card(ctx, row).apply {
-            radius = ctx.resources.getDimension(R.dimen.radius_large)
+            radius = ctx.dp(16).toFloat()
             layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
-                setMargins(padH, ctx.dp(6), padH, ctx.dp(6))
+                setMargins(ctx.dp(14), ctx.dp(5), ctx.dp(14), ctx.dp(5))
             }
             isClickable = true
             isFocusable = true
@@ -270,13 +272,13 @@ class ItemAdapter(
         val ctx = h.root.context
         h.resetRunnable?.let { mainHandler.removeCallbacks(it) }
         h.copy.setImageResource(R.drawable.ic_content_copy)
-        h.copy.imageTintList = ColorStateList.valueOf(ctx.primaryColor())
+        h.copy.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
 
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dimen(R.dimen.border_width)
-        h.root.strokeColor = if (isMergeTarget) ctx.primaryColor() else ctx.color(R.color.ck_outline)
-        h.root.setCardBackgroundColor(if (isMergeTarget) ctx.primaryContainerColor() else ctx.color(R.color.ck_surface))
-        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
-        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(1)
+        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary else R.color.ck_surface_variant)
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface))
+        h.root.scaleX = if (isMergeTarget) 1.03f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.03f else 1f
         h.pinMark.visibility = if (row.item.isPinned) View.VISIBLE else View.GONE
 
         h.title.text = highlight(ctx, row.item.title, query)
@@ -296,22 +298,21 @@ class ItemAdapter(
     private fun bindGroup(h: GroupHolder, grp: DisplayEntry.Group, isMergeTarget: Boolean) {
         val ctx = h.root.context
         val isCollapsed = collapsedGroups.contains(grp.groupId)
-        val resolvedTitle = grp.title.ifBlank { ctx.getString(R.string.group_default_name) }
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else ctx.dp(2)
-        h.root.strokeColor = if (isMergeTarget || grp.pinned) ctx.primaryColor() else ctx.color(R.color.ck_outline)
-        h.root.setCardBackgroundColor(if (isMergeTarget) ctx.primaryContainerColor() else ctx.color(R.color.ck_surface_variant))
-        h.root.scaleX = if (isMergeTarget) 1.02f else 1f
-        h.root.scaleY = if (isMergeTarget) 1.02f else 1f
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(2)
+        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget || grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant)
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface_variant))
+        h.root.scaleX = if (isMergeTarget) 1.03f else 1f
+        h.root.scaleY = if (isMergeTarget) 1.03f else 1f
 
-        h.title.text = resolvedTitle
+        h.title.text = grp.title
         h.countBadge.text = "${grp.members.size}"
         h.pinBtn.setImageResource(R.drawable.ic_pin)
         h.pinBtn.contentDescription = ctx.getString(if (grp.pinned) R.string.action_unpin else R.string.action_pin)
-        h.pinBtn.imageTintList = ColorStateList.valueOf(if (grp.pinned) ctx.primaryColor() else ctx.onPrimaryContainerColor())
+        h.pinBtn.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, if (grp.pinned) R.color.ck_primary else R.color.ck_on_primary_container))
         h.toggleBtn.rotation = if (isCollapsed) -90f else 90f
 
-        h.title.setOnClickListener { onRenameGroup(grp.groupId, resolvedTitle) }
-        h.renameBtn.setOnClickListener { onRenameGroup(grp.groupId, resolvedTitle) }
+        h.title.setOnClickListener { onRenameGroup(grp.groupId, grp.title) }
+        h.renameBtn.setOnClickListener { onRenameGroup(grp.groupId, grp.title) }
         h.pinBtn.setOnClickListener { onTogglePinGroup(grp.groupId, !grp.pinned) }
         h.toggleBtn.setOnClickListener {
             if (isCollapsed) collapsedGroups.remove(grp.groupId) else collapsedGroups.add(grp.groupId)
@@ -333,15 +334,15 @@ class ItemAdapter(
 
     /** Inside a group only the title and the copy button are shown (no code), to keep groups short. */
     private fun buildMemberCard(ctx: Context, row: ItemRow): View {
-        val touchMin = ctx.dimen(R.dimen.touch_min)
         val title = text(ctx, "", TextRole.TITLE).apply {
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, Typeface.BOLD)
             text = highlight(ctx, row.item.title, query)
         }
         val copy = iconButton(ctx, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin).apply { marginStart = ctx.dp(8) }
-            imageTintList = ColorStateList.valueOf(ctx.primaryColor())
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
             contentDescription = ctx.getString(R.string.action_copy_item, row.item.title)
             setOnClickListener {
                 onCopy(row)
@@ -350,22 +351,22 @@ class ItemAdapter(
             }
         }
         val more = iconButton(ctx, R.drawable.ic_more_vert).apply {
-            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(44))
             contentDescription = ctx.getString(R.string.action_more)
-            imageTintList = ColorStateList.valueOf(ctx.color(R.color.ck_on_surface_variant))
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
             setOnClickListener { onMenu(row, it) }
         }
         val innerRow = horizontal(ctx).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = touchMin
-            setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(4), ctx.dp(4))
+            minimumHeight = ctx.dp(48)
+            setPadding(ctx.dp(12), ctx.dp(2), ctx.dp(2), ctx.dp(2))
             addView(title, lp(0, -2, 1f))
             addView(copy)
             addView(more)
         }
         return card(ctx, innerRow).apply {
-            radius = ctx.resources.getDimension(R.dimen.radius_medium)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(4), 0, ctx.dp(4)) }
+            radius = ctx.dp(12).toFloat()
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(3), 0, ctx.dp(3)) }
             setOnClickListener { onOpen(row) }
             setOnLongClickListener { onMenu(row, it); true }
         }
@@ -390,7 +391,14 @@ class ItemAdapter(
     }
 
     companion object {
-        fun iconButton(ctx: Context, icon: Int): ImageButton =
-            com.kaushal.commandkeyboard.ui.common.iconButton(ctx, icon)
+        fun iconButton(ctx: Context, icon: Int): ImageButton = ImageButton(ctx).apply {
+            setImageResource(icon)
+            val tv = android.util.TypedValue()
+            ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
+            setBackgroundResource(tv.resourceId)
+            val s = ctx.dimen(R.dimen.touch_min)
+            layoutParams = LinearLayout.LayoutParams(s, s)
+            scaleType = android.widget.ImageView.ScaleType.CENTER
+        }
     }
 }

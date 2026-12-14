@@ -34,7 +34,6 @@
         <activity android:name=".ui.importexport.ImportExportActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
         <activity android:name=".ui.onboarding.OnboardingActivity" android:configChanges="locale|layoutDirection" android:exported="false"
             android:windowSoftInputMode="adjustResize" />
-        <activity android:name=".ui.settings.ComponentGalleryActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
         <activity android:name=".ui.about.AboutActivity" android:configChanges="locale|layoutDirection" android:exported="false" />
         <!-- Exported because the system keyboard settings open it (method.xml settingsActivity). -->
         <activity android:name=".ui.settings.SettingsActivity" android:configChanges="locale|layoutDirection" android:exported="true" />

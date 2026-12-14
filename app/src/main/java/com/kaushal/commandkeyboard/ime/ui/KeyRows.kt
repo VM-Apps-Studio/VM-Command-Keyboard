@@ -18,9 +18,6 @@ import com.kaushal.commandkeyboard.ime.Key
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
-import com.kaushal.commandkeyboard.ui.common.onPrimaryColor
-import com.kaushal.commandkeyboard.ui.common.primaryColor
-import com.kaushal.commandkeyboard.ui.common.primaryContainerColor
 
 /**
  * The keyboard's own compact English QWERTY. It only produces [Key] events for the internal buffers;
@@ -66,7 +63,7 @@ class KeyRows(
         symbols.visibility = if (symbolsMode) View.VISIBLE else View.GONE
         letterKeys.forEach { (tv, c) -> tv.text = (if (shift) c.uppercaseChar() else c).toString() }
         shiftKey.isActivated = shift
-        shiftKey.background = if (shift) keyBgColor(ctx.primaryContainerColor()) else keyBg(R.color.kb_key_special)
+        shiftKey.background = keyBg(if (shift) R.color.ck_primary_container else R.color.kb_key_special)
     }
 
     private fun row() = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
@@ -88,10 +85,8 @@ class KeyRows(
         addView(labelKey(R.string.kb_key_done, 1.8f, accent = true) { onKey(Key.Done) })
     }
 
-    private fun keyBg(colorRes: Int) = keyBgColor(ctx.color(colorRes))
-
-    private fun keyBgColor(colorValue: Int) = GradientDrawable().apply {
-        cornerRadius = ctx.resources.getDimension(R.dimen.radius_key); setColor(colorValue)
+    private fun keyBg(colorRes: Int) = GradientDrawable().apply {
+        cornerRadius = ctx.resources.getDimension(R.dimen.radius_key); setColor(ctx.color(colorRes))
     }
 
     private fun params(weight: Float) = LinearLayout.LayoutParams(0, ctx.dimen(R.dimen.kb_key_height), weight).apply {
@@ -112,8 +107,8 @@ class KeyRows(
     private fun labelKey(label: Int, weight: Float, accent: Boolean = false, onClick: () -> Unit) = TextView(ctx).apply {
         setText(label); gravity = Gravity.CENTER; maxLines = 1
         setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_key_label))
-        setTextColor(if (accent) ctx.onPrimaryColor() else ctx.color(R.color.kb_key_text))
-        background = if (accent) keyBgColor(ctx.primaryColor()) else keyBg(R.color.kb_key_special)
+        setTextColor(ctx.color(if (accent) R.color.ck_on_primary else R.color.kb_key_text))
+        background = keyBg(if (accent) R.color.ck_primary else R.color.kb_key_special)
         layoutParams = params(weight)
         setOnClickListener { haptic(it); onClick() }
     }

@@ -3,7 +3,6 @@ package com.kaushal.commandkeyboard.ui.common
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.text.SpannableString
 import android.text.Spanned
@@ -13,22 +12,16 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.widget.ImageButton
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorRes
-import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.kaushal.commandkeyboard.R
-import com.kaushal.commandkeyboard.ckApp
 import com.kaushal.commandkeyboard.search.SearchRanker
-import com.kaushal.commandkeyboard.ui.theme.TextScale
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -38,20 +31,7 @@ fun Context.dimen(id: Int): Int = resources.getDimensionPixelSize(id)
 fun Context.color(@ColorRes id: Int): Int = ContextCompat.getColor(this, id)
 
 fun Context.themeColor(@AttrRes attr: Int): Int {
-    val tv = TypedValue()
-    theme.resolveAttribute(attr, tv, true)
-    return if (tv.resourceId != 0) ContextCompat.getColor(this, tv.resourceId) else tv.data
-}
-
-fun Context.primaryColor(): Int = themeColor(androidx.appcompat.R.attr.colorPrimary)
-fun Context.onPrimaryColor(): Int = themeColor(com.google.android.material.R.attr.colorOnPrimary)
-fun Context.primaryContainerColor(): Int = themeColor(com.google.android.material.R.attr.colorPrimaryContainer)
-fun Context.onPrimaryContainerColor(): Int = themeColor(com.google.android.material.R.attr.colorOnPrimaryContainer)
-
-fun Context.textScaleFactor(): Float = try {
-    ckApp.settings.textScale.factor
-} catch (_: Exception) {
-    TextScale.DEFAULT.factor
+    val tv = TypedValue(); theme.resolveAttribute(attr, tv, true); return tv.data
 }
 
 val MONO: Typeface = Typeface.MONOSPACE
@@ -80,27 +60,13 @@ enum class TextRole { TITLE, BODY, SMALL, HEADER, MONO }
 
 fun text(ctx: Context, value: CharSequence = "", role: TextRole = TextRole.BODY): TextView = TextView(ctx).apply {
     text = value
-    val scale = ctx.textScaleFactor()
     setTextColor(ctx.color(if (role == TextRole.SMALL) R.color.ck_on_surface_variant else R.color.ck_on_surface))
-    // Devanagari-safe line spacing (CORE §3.4: 1.6-1.7 effective height for body text, no clipped matras)
-    if (role == TextRole.BODY || role == TextRole.SMALL) {
-        setLineSpacing(0f, 1.25f)
-    }
     when (role) {
-        TextRole.TITLE -> {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title_small) * scale)
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        TextRole.HEADER -> {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title_medium) * scale)
-            setTypeface(typeface, Typeface.BOLD)
-        }
-        TextRole.SMALL -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_label_small) * scale)
-        TextRole.MONO -> {
-            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_body_medium) * scale)
-            typeface = MONO
-        }
-        TextRole.BODY -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_body_large) * scale)
+        TextRole.TITLE -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title)); setTypeface(typeface, Typeface.BOLD) }
+        TextRole.HEADER -> { setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTypeface(typeface, Typeface.BOLD) }
+        TextRole.SMALL -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small))
+        TextRole.MONO -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small)); typeface = MONO }
+        TextRole.BODY -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_body))
     }
 }
 
@@ -122,45 +88,13 @@ fun button(ctx: Context, @StringRes label: Int, style: ButtonStyle = ButtonStyle
 
 enum class ButtonStyle { FILLED, OUTLINED, TEXT }
 
-/** Shared 48x48dp accessible icon button (CORE §3.3 & §8). */
-fun iconButton(ctx: Context, @DrawableRes icon: Int, @StringRes desc: Int? = null, tintColor: Int? = null): ImageButton =
-    ImageButton(ctx).apply {
-        setImageResource(icon)
-        if (desc != null) contentDescription = ctx.getString(desc)
-        val tv = TypedValue()
-        ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
-        setBackgroundResource(tv.resourceId)
-        val s = ctx.dimen(R.dimen.touch_min)
-        layoutParams = LinearLayout.LayoutParams(s, s)
-        scaleType = ImageView.ScaleType.CENTER
-        if (tintColor != null) imageTintList = ColorStateList.valueOf(tintColor)
-    }
-
 fun card(ctx: Context, content: View): MaterialCardView = MaterialCardView(ctx).apply {
-    radius = ctx.resources.getDimension(R.dimen.radius_medium)
+    radius = ctx.resources.getDimension(R.dimen.radius_card)
     cardElevation = 0f
-    strokeWidth = ctx.dimen(R.dimen.border_width)
+    strokeWidth = ctx.dp(1)
     strokeColor = ctx.color(R.color.ck_outline)
     setCardBackgroundColor(ctx.color(R.color.ck_surface))
     addView(content)
-}
-
-/** Shared empty/loading/error state block (CORE §7). */
-fun populateStateBox(
-    ctx: Context,
-    box: LinearLayout,
-    loading: Boolean = false,
-    @StringRes message: Int,
-    @StringRes action: Int? = null,
-    onAction: (() -> Unit)? = null
-) {
-    box.removeAllViews()
-    box.visibility = View.VISIBLE
-    if (loading) box.addView(ProgressBar(ctx))
-    box.addView(text(ctx, message).apply { gravity = Gravity.CENTER }, lp().margins(ctx, top = 8))
-    if (action != null && onAction != null) {
-        box.addView(button(ctx, action) { onAction() }, lp(-2, -2).margins(ctx, top = 16))
-    }
 }
 
 fun highlight(ctx: Context, value: String, query: String): CharSequence {

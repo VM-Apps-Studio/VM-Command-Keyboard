@@ -7,53 +7,14 @@
     <color name="ck_on_surface">#1B1C1A</color>
     <color name="ck_on_surface_variant">#575A54</color>
     <color name="ck_outline">#C4C6BF</color>
-    <color name="ck_outline_strong">#7A8494</color>
-
-    <!-- Default Brand Accent (Teal) -->
     <color name="ck_primary">#1D6B60</color>
     <color name="ck_on_primary">#FFFFFF</color>
     <color name="ck_primary_container">#CDE8E2</color>
     <color name="ck_on_primary_container">#062E28</color>
-
-    <!-- Additional Accent Presets (CORE §3.8) -->
-    <color name="ck_accent_blue_primary">#1F5FBF</color>
-    <color name="ck_accent_blue_on_primary">#FFFFFF</color>
-    <color name="ck_accent_blue_container">#D8E6FF</color>
-    <color name="ck_accent_blue_on_container">#0B1B33</color>
-
-    <color name="ck_accent_green_primary">#2E7D32</color>
-    <color name="ck_accent_green_on_primary">#FFFFFF</color>
-    <color name="ck_accent_green_container">#D4EED6</color>
-    <color name="ck_accent_green_on_container">#06240E</color>
-
-    <color name="ck_accent_purple_primary">#6B46C1</color>
-    <color name="ck_accent_purple_on_primary">#FFFFFF</color>
-    <color name="ck_accent_purple_container">#EAE0FF</color>
-    <color name="ck_accent_purple_on_container">#25104F</color>
-
-    <color name="ck_accent_saffron_primary">#B54708</color>
-    <color name="ck_accent_saffron_on_primary">#FFFFFF</color>
-    <color name="ck_accent_saffron_container">#FFE4CC</color>
-    <color name="ck_accent_saffron_on_container">#3B1A00</color>
-
-    <color name="ck_accent_rose_primary">#BE185D</color>
-    <color name="ck_accent_rose_on_primary">#FFFFFF</color>
-    <color name="ck_accent_rose_container">#FFD9E6</color>
-    <color name="ck_accent_rose_on_container">#4A0A25</color>
-
-    <!-- Fixed Status Colors (never change with accent, CORE §3.6 & §3.8) -->
-    <color name="ck_success">#1B7F3B</color>
-    <color name="ck_on_success">#FFFFFF</color>
-    <color name="ck_warning">#8A5A00</color>
-    <color name="ck_on_warning">#FFFFFF</color>
     <color name="ck_error">#B3261E</color>
     <color name="ck_on_error">#FFFFFF</color>
-    <color name="ck_info">#0B6BA8</color>
-    <color name="ck_on_info">#FFFFFF</color>
-
     <color name="ck_highlight">#FFE08A</color>
     <color name="ck_on_highlight">#1B1C1A</color>
-
     <!-- Keyboard -->
     <color name="kb_background">#E3E4DF</color>
     <color name="kb_key">#FFFFFF</color>

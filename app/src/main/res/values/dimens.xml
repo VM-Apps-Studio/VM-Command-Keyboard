@@ -1,56 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Centralized spacing, shape, touch target, and typography tokens (CORE §3.1–3.4). -->
+<!-- 8dp spacing scale and shared sizes. -->
 <resources>
-    <!-- 4dp spacing grid -->
     <dimen name="space_1">4dp</dimen>
     <dimen name="space_2">8dp</dimen>
     <dimen name="space_3">12dp</dimen>
     <dimen name="space_4">16dp</dimen>
-    <dimen name="space_5">20dp</dimen>
     <dimen name="space_6">24dp</dimen>
-    <dimen name="space_8">32dp</dimen>
-    <dimen name="space_10">40dp</dimen>
-    <dimen name="space_12">48dp</dimen>
-
-    <!-- Semantic layout tokens -->
-    <dimen name="space_screen_horizontal">16dp</dimen>
-    <dimen name="space_card_padding">16dp</dimen>
-    <dimen name="space_item_gap">12dp</dimen>
-    <dimen name="space_section_gap">24dp</dimen>
-    <dimen name="max_content_width">840dp</dimen>
-
-    <!-- Shape, border, icons -->
-    <dimen name="radius_small">8dp</dimen>
-    <dimen name="radius_medium">12dp</dimen>
-    <dimen name="radius_large">16dp</dimen>
     <dimen name="radius_card">12dp</dimen>
     <dimen name="radius_key">8dp</dimen>
-    <dimen name="border_width">1dp</dimen>
-    <dimen name="icon_size">24dp</dimen>
-    <dimen name="icon_size_compact">20dp</dimen>
-    <dimen name="toolbar_height">56dp</dimen>
-
-    <!-- Touch targets and keyboard sizing -->
     <dimen name="touch_min">48dp</dimen>
-    <dimen name="button_height">48dp</dimen>
     <dimen name="kb_key_height">46dp</dimen>
     <dimen name="kb_list_height">232dp</dimen>
     <dimen name="kb_list_height_typing">120dp</dimen>
     <dimen name="kb_list_height_land">120dp</dimen>
-
-    <!-- Typography scale (CORE §3.4) -->
-    <dimen name="text_title_large">24sp</dimen>
-    <dimen name="text_title_medium">20sp</dimen>
-    <dimen name="text_title_small">17sp</dimen>
-    <dimen name="text_body_large">16sp</dimen>
-    <dimen name="text_body_medium">14sp</dimen>
-    <dimen name="text_label_large">15sp</dimen>
-    <dimen name="text_label_small">12sp</dimen>
-
-    <!-- Legacy aliases mapped to CORE roles -->
-    <dimen name="text_body">16sp</dimen>
-    <dimen name="text_small">12sp</dimen>
-    <dimen name="text_title">17sp</dimen>
+    <dimen name="text_body">15sp</dimen>
+    <dimen name="text_small">13sp</dimen>
+    <dimen name="text_title">16sp</dimen>
     <dimen name="text_key">18sp</dimen>
     <dimen name="text_key_label">13sp</dimen>
 </resources>

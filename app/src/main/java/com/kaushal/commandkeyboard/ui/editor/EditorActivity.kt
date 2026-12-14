@@ -35,9 +35,7 @@ import com.kaushal.commandkeyboard.ui.common.MONO
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.color
-import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
-import com.kaushal.commandkeyboard.ui.common.textScaleFactor
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
@@ -79,7 +77,7 @@ class EditorActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         itemId = intent.getLongExtra(EXTRA_ID, -1).takeIf { it > 0 }
-        body = vertical(this).apply { setPadding(dimen(R.dimen.space_screen_horizontal), dp(8), dimen(R.dimen.space_screen_horizontal), dimen(R.dimen.space_6)) }
+        body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(24)) }
         val scroll = ScrollView(this).apply { addView(body) }
         setScreen(if (itemId == null) R.string.screen_add_item else R.string.screen_edit_item, true, scroll)
         try {
@@ -128,7 +126,7 @@ class EditorActivity : BaseActivity() {
     private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> {
         val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
             this.hint = getString(hint)
-            val r = resources.getDimension(R.dimen.radius_medium); setBoxCornerRadii(r, r, r, r)
+            val r = dp(12).toFloat(); setBoxCornerRadii(r, r, r, r)
         }
         val et = (if (mono) android.view.LayoutInflater.from(til.context).inflate(R.layout.field_code, null) as TextInputEditText
                   else TextInputEditText(til.context)).apply {
@@ -158,14 +156,14 @@ class EditorActivity : BaseActivity() {
             }
             if (mono) {
                 typeface = MONO
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_body_medium) * textScaleFactor())
+                textSize = 13.5f
             }
         }
         til.addView(et)
         return til to et
     }
 
-    private fun section(label: Int) = text(this, label, TextRole.TITLE).also { body.addView(it, lp().margins(this, top = 24, bottom = 8)) }
+    private fun section(label: Int) = text(this, label, TextRole.TITLE).also { body.addView(it, lp().margins(this, top = 16, bottom = 4)) }
 
     private fun switch(label: Int): MaterialSwitch = MaterialSwitch(this).apply {
         setText(label); minHeight = dp(48)
