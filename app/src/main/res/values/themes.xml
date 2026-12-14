@@ -24,5 +24,73 @@
         <item name="android:statusBarColor">@color/ck_background</item>
         <item name="android:navigationBarColor">@color/ck_background</item>
     </style>
+
     <style name="Theme.CK.Keyboard" parent="Theme.CK" />
+
+    <!-- Accent Theme Overlays (CORE §3.8: only primary/onPrimary and containers change per accent) -->
+    <style name="ThemeOverlay.CK.Teal" parent="">
+        <item name="colorPrimary">@color/ck_primary</item>
+        <item name="colorOnPrimary">@color/ck_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_on_primary_container</item>
+        <item name="colorSecondary">@color/ck_primary</item>
+        <item name="colorOnSecondary">@color/ck_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_primary_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_on_primary_container</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Blue" parent="">
+        <item name="colorPrimary">@color/ck_accent_blue_primary</item>
+        <item name="colorOnPrimary">@color/ck_accent_blue_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_accent_blue_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_accent_blue_on_container</item>
+        <item name="colorSecondary">@color/ck_accent_blue_primary</item>
+        <item name="colorOnSecondary">@color/ck_accent_blue_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_accent_blue_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_accent_blue_on_container</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Green" parent="">
+        <item name="colorPrimary">@color/ck_accent_green_primary</item>
+        <item name="colorOnPrimary">@color/ck_accent_green_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_accent_green_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_accent_green_on_container</item>
+        <item name="colorSecondary">@color/ck_accent_green_primary</item>
+        <item name="colorOnSecondary">@color/ck_accent_green_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_accent_green_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_accent_green_on_container</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Purple" parent="">
+        <item name="colorPrimary">@color/ck_accent_purple_primary</item>
+        <item name="colorOnPrimary">@color/ck_accent_purple_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_accent_purple_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_accent_purple_on_container</item>
+        <item name="colorSecondary">@color/ck_accent_purple_primary</item>
+        <item name="colorOnSecondary">@color/ck_accent_purple_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_accent_purple_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_accent_purple_on_container</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Saffron" parent="">
+        <item name="colorPrimary">@color/ck_accent_saffron_primary</item>
+        <item name="colorOnPrimary">@color/ck_accent_saffron_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_accent_saffron_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_accent_saffron_on_container</item>
+        <item name="colorSecondary">@color/ck_accent_saffron_primary</item>
+        <item name="colorOnSecondary">@color/ck_accent_saffron_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_accent_saffron_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_accent_saffron_on_container</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Rose" parent="">
+        <item name="colorPrimary">@color/ck_accent_rose_primary</item>
+        <item name="colorOnPrimary">@color/ck_accent_rose_on_primary</item>
+        <item name="colorPrimaryContainer">@color/ck_accent_rose_container</item>
+        <item name="colorOnPrimaryContainer">@color/ck_accent_rose_on_container</item>
+        <item name="colorSecondary">@color/ck_accent_rose_primary</item>
+        <item name="colorOnSecondary">@color/ck_accent_rose_on_primary</item>
+        <item name="colorSecondaryContainer">@color/ck_accent_rose_container</item>
+        <item name="colorOnSecondaryContainer">@color/ck_accent_rose_on_container</item>
+    </style>
 </resources>

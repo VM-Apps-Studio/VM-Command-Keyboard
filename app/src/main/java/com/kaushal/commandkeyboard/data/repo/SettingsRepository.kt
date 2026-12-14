@@ -3,6 +3,8 @@ package com.kaushal.commandkeyboard.data.repo
 import android.content.Context
 import android.content.SharedPreferences
 import com.kaushal.commandkeyboard.domain.MultilineMode
+import com.kaushal.commandkeyboard.ui.theme.AccentTheme
+import com.kaushal.commandkeyboard.ui.theme.TextScale
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK;
     companion object { fun from(v: String?) = entries.firstOrNull { it.name == v } ?: SYSTEM }
@@ -20,6 +22,14 @@ class SettingsRepository(context: Context) {
     var theme: ThemeMode
         get() = ThemeMode.from(prefs.getString(KEY_THEME, null))
         set(v) = prefs.edit().putString(KEY_THEME, v.name).apply()
+
+    var accent: AccentTheme
+        get() = AccentTheme.from(prefs.getString(KEY_ACCENT, null))
+        set(v) = prefs.edit().putString(KEY_ACCENT, v.name).apply()
+
+    var textScale: TextScale
+        get() = TextScale.from(prefs.getString(KEY_TEXT_SCALE, null))
+        set(v) = prefs.edit().putString(KEY_TEXT_SCALE, v.name).apply()
 
     var haptics: Boolean
         get() = prefs.getBoolean(KEY_HAPTICS, true)
@@ -55,13 +65,16 @@ class SettingsRepository(context: Context) {
 
     /** Settings that go into a JSON backup. */
     fun exportable(): Map<String, String> = mapOf(
-        KEY_LANGUAGE to language, KEY_THEME to theme.name, KEY_HAPTICS to haptics.toString(),
+        KEY_LANGUAGE to language, KEY_THEME to theme.name, KEY_ACCENT to accent.name,
+        KEY_TEXT_SCALE to textScale.name, KEY_HAPTICS to haptics.toString(),
         KEY_MULTILINE to multilineMode.name, KEY_FAV_FIRST to favoritesFirst.toString()
     )
 
     fun applyImported(map: Map<String, String>) {
         map[KEY_LANGUAGE]?.let { language = it }
         map[KEY_THEME]?.let { theme = ThemeMode.from(it) }
+        map[KEY_ACCENT]?.let { accent = AccentTheme.from(it) }
+        map[KEY_TEXT_SCALE]?.let { textScale = TextScale.from(it) }
         map[KEY_HAPTICS]?.let { haptics = it == "true" }
         map[KEY_MULTILINE]?.let { multilineMode = MultilineMode.from(it) }
         map[KEY_FAV_FIRST]?.let { favoritesFirst = it == "true" }
@@ -77,6 +90,8 @@ class SettingsRepository(context: Context) {
         const val LANG_EN = "en"
         const val KEY_LANGUAGE = "language"
         const val KEY_THEME = "theme"
+        const val KEY_ACCENT = "accent"
+        const val KEY_TEXT_SCALE = "textScale"
         const val KEY_HAPTICS = "haptics"
         const val KEY_MULTILINE = "multilineMode"
         const val KEY_FAV_FIRST = "favoritesFirst"

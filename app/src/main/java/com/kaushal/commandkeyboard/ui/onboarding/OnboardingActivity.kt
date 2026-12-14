@@ -19,6 +19,8 @@ import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
@@ -32,7 +34,7 @@ class OnboardingActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        val body = vertical(this).apply { setPadding(dimen(R.dimen.space_screen_horizontal), dp(8), dimen(R.dimen.space_screen_horizontal), dimen(R.dimen.space_6)) }
         body.addView(text(this, R.string.onb_intro))
         status1 = text(this, "", TextRole.SMALL)
         status2 = text(this, "", TextRole.SMALL)
@@ -42,7 +44,10 @@ class OnboardingActivity : BaseActivity() {
         body.addView(step(R.string.onb_step2_title, R.string.onb_step2_body, status2, R.string.onb_step2_action) {
             (getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager).showInputMethodPicker()
         })
-        val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply { hint = getString(R.string.onb_try_hint) }
+        val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
+            hint = getString(R.string.onb_try_hint)
+            val r = resources.getDimension(R.dimen.radius_medium); setBoxCornerRadii(r, r, r, r)
+        }
         til.addView(TextInputEditText(til.context).apply {
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE; minLines = 3
         })
@@ -62,8 +67,11 @@ class OnboardingActivity : BaseActivity() {
 
     private fun refresh() {
         val enabled = KeyboardStatus.isEnabled(this)
+        val current = KeyboardStatus.isCurrent(this)
         status1.text = getString(if (enabled) R.string.onb_status_enabled else R.string.onb_status_not_enabled)
-        status2.text = getString(if (KeyboardStatus.isCurrent(this)) R.string.onb_status_current else R.string.onb_status_not_current)
+        status1.setTextColor(color(if (enabled) R.color.ck_success else R.color.ck_on_surface_variant))
+        status2.text = getString(if (current) R.string.onb_status_current else R.string.onb_status_not_current)
+        status2.setTextColor(color(if (current) R.color.ck_success else R.color.ck_on_surface_variant))
     }
 
     private fun step(title: Int, bodyRes: Int, status: TextView, action: Int, onClick: () -> Unit): LinearLayout {

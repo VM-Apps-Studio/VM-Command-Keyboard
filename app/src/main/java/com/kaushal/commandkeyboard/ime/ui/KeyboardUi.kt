@@ -30,6 +30,8 @@ import com.kaushal.commandkeyboard.ui.common.MONO
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.onPrimaryContainerColor
+import com.kaushal.commandkeyboard.ui.common.primaryContainerColor
 import com.kaushal.commandkeyboard.variables.VariableParser
 
 /** A calm message shown inside the keyboard; [copyText] enables the explicit Copy button (K-8). */
@@ -116,10 +118,10 @@ class KeyboardUi(private val ctx: Context, private val cb: KeyboardCallbacks) {
         banner.apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dp(12), ctx.dp(4), ctx.dp(4), ctx.dp(4))
-            background = rounded(R.color.ck_primary_container)
+            background = roundedColor(ctx.primaryContainerColor())
             visibility = View.GONE
         }
-        bannerText.apply { setTextColor(ctx.color(R.color.ck_on_primary_container)); textSize = 13f }
+        bannerText.apply { setTextColor(ctx.onPrimaryContainerColor()); textSize = 13f }
         banner.addView(bannerText, LinearLayout.LayoutParams(0, -2, 1f))
         bannerCopy = textButton(R.string.kb_copy_to_clipboard) { currentMessage?.let { cb.onCopyFallback(it) } }
         banner.addView(bannerCopy)
@@ -143,7 +145,7 @@ class KeyboardUi(private val ctx: Context, private val cb: KeyboardCallbacks) {
     /** Re-draws from state. [library] null = still loading. */
     fun render(c: KeyboardController, library: Library?, rows: List<ItemRow>, quick: List<ItemRow>) {
         searchBox.text = if (c.panel == Panel.SEARCH) c.search + "▏" else c.search
-        searchBox.background = rounded(if (c.panel == Panel.SEARCH) R.color.kb_field_focused else R.color.kb_field)
+        searchBox.background = if (c.panel == Panel.SEARCH) roundedColor(ctx.primaryContainerColor()) else rounded(R.color.kb_field)
         clearSearch.visibility = if (c.search.isNotEmpty()) View.VISIBLE else View.GONE
         val typing = c.panel == Panel.SEARCH || c.panel == Panel.FILL
         keys.root.visibility = if (typing) View.VISIBLE else View.GONE
@@ -263,7 +265,7 @@ class KeyboardUi(private val ctx: Context, private val cb: KeyboardCallbacks) {
             typeface = MONO; textSize = 14f; maxLines = 1; minHeight = ctx.dp(44); gravity = Gravity.CENTER_VERTICAL
             setPadding(ctx.dp(10), 0, ctx.dp(10), 0)
             setTextColor(ctx.color(R.color.kb_key_text)); setHintTextColor(ctx.color(R.color.ck_on_surface_variant))
-            background = rounded(if (focused) R.color.kb_field_focused else R.color.kb_field)
+            background = if (focused) roundedColor(ctx.primaryContainerColor()) else rounded(R.color.kb_field)
             contentDescription = v.name
             setOnClickListener { cb.onFocusVariable(v.name) }
         }, LinearLayout.LayoutParams(0, -2, 0.62f))
@@ -303,8 +305,10 @@ class KeyboardUi(private val ctx: Context, private val cb: KeyboardCallbacks) {
     }
 
     // ------------- small widgets -------------
-    private fun rounded(colorRes: Int) = GradientDrawable().apply {
-        cornerRadius = ctx.resources.getDimension(R.dimen.radius_key); setColor(ctx.color(colorRes))
+    private fun rounded(colorRes: Int) = roundedColor(ctx.color(colorRes))
+
+    private fun roundedColor(colorValue: Int) = GradientDrawable().apply {
+        cornerRadius = ctx.resources.getDimension(R.dimen.radius_key); setColor(colorValue)
     }
 
     private fun icon(res: Int, desc: Int, onClick: () -> Unit) = ImageButton(ctx).apply {

@@ -16,10 +16,14 @@ import com.kaushal.commandkeyboard.ui.common.ItemActions
 import com.kaushal.commandkeyboard.ui.common.MASK
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
+import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.horizontal
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
+import com.kaushal.commandkeyboard.ui.common.populateStateBox
 import com.kaushal.commandkeyboard.ui.common.text
 import com.kaushal.commandkeyboard.ui.common.vertical
 import com.kaushal.commandkeyboard.ui.editor.EditorActivity
@@ -34,7 +38,8 @@ class PreviewActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(24)) }
+        val padH = dimen(R.dimen.space_screen_horizontal)
+        body = vertical(this).apply { setPadding(padH, dp(8), padH, dimen(R.dimen.space_6)) }
         actions = ItemActions(this) { body }
         setScreen(R.string.screen_preview, true, ScrollView(this).apply { addView(body) })
     }
@@ -42,7 +47,7 @@ class PreviewActivity : BaseActivity() {
     override fun onResume() {
         super.onResume()
         val id = intent.getLongExtra(EXTRA_ID, -1)
-        body.removeAllViews(); body.addView(text(this, R.string.state_loading))
+        populateStateBox(this, body, loading = true, message = R.string.state_loading)
         lifecycleScope.launch {
             item = ckApp.library.getItem(id)
             revealed = item?.isSensitive == false
@@ -52,15 +57,26 @@ class PreviewActivity : BaseActivity() {
 
     private fun render() {
         body.removeAllViews()
-        val e = item ?: run { body.addView(text(this, R.string.state_item_missing)); return }
+        val e = item ?: run { populateStateBox(this, body, message = R.string.state_item_missing); return }
         body.addView(text(this, e.title, TextRole.HEADER))
+
         val content: TextView = text(this, if (revealed) e.content else MASK, TextRole.MONO).apply {
-            setTextIsSelectable(revealed); textSize = 15f
+            setTextIsSelectable(revealed)
         }
-        body.addView(content, lp().margins(this, top = 16))
-        if (e.note.isNotEmpty()) body.addView(text(this, getString(R.string.note_label, e.note), TextRole.SMALL), lp().margins(this, top = 16))
+        val contentBox = vertical(this, dimen(R.dimen.space_card_padding)).apply {
+            setBackgroundColor(color(R.color.ck_surface_variant))
+            addView(content, lp())
+        }
+        body.addView(card(this, contentBox), lp().margins(this, top = 16))
+
+        if (e.note.isNotEmpty()) {
+            body.addView(text(this, getString(R.string.note_label, e.note), TextRole.SMALL), lp().margins(this, top = 12))
+        }
+
         val row = horizontal(this)
-        if (!revealed) row.addView(button(this, R.string.action_reveal, ButtonStyle.OUTLINED) { revealed = true; render() })
+        if (!revealed) {
+            row.addView(button(this, R.string.action_reveal, ButtonStyle.OUTLINED) { revealed = true; render() }, lp(-2, -2).margins(this, end = 8))
+        }
         row.addView(button(this, R.string.action_copy_content, ButtonStyle.OUTLINED) { actions.copy(e) }, lp(-2, -2).margins(this, end = 8))
         row.addView(button(this, R.string.action_edit) {
             startActivity(Intent(this, EditorActivity::class.java).putExtra(EditorActivity.EXTRA_ID, e.id))

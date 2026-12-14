@@ -28,7 +28,10 @@ import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.iconButton
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.horizontal
 import com.kaushal.commandkeyboard.ui.common.lp
@@ -56,14 +59,7 @@ class CategoriesActivity : BaseActivity() {
                 addView(title)
                 addView(sub)
             }
-            val more = ImageButton(ctx).apply {
-                setImageResource(R.drawable.ic_more_vert)
-                contentDescription = ctx.getString(R.string.action_more)
-                val tv = android.util.TypedValue()
-                ctx.theme.resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, tv, true)
-                setBackgroundResource(tv.resourceId)
-                layoutParams = LinearLayout.LayoutParams(ctx.dp(48), ctx.dp(48))
-            }
+            val more = iconButton(ctx, R.drawable.ic_more_vert, R.string.action_more, ctx.color(R.color.ck_on_surface_variant))
             val row = horizontal(ctx).apply {
                 gravity = Gravity.CENTER_VERTICAL
                 minimumHeight = ctx.dp(60)
@@ -122,7 +118,7 @@ class CategoriesActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(8)) }
+        body = vertical(this).apply { setPadding(dimen(R.dimen.space_screen_horizontal), dp(8), dimen(R.dimen.space_screen_horizontal), dp(8)) }
         body.addView(button(this, R.string.action_add_category) { askName(null) }, lp(-2, -2))
         body.addView(text(this, R.string.categories_help, TextRole.SMALL), lp().margins(this, top = 8, bottom = 8))
 

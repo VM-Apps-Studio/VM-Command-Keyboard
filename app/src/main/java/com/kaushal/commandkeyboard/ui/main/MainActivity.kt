@@ -53,7 +53,12 @@ import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.card
 import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.onPrimaryContainerColor
+import com.kaushal.commandkeyboard.ui.common.populateStateBox
+import com.kaushal.commandkeyboard.ui.common.primaryColor
+import com.kaushal.commandkeyboard.ui.common.primaryContainerColor
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.horizontal
 import com.kaushal.commandkeyboard.ui.common.lp
@@ -106,7 +111,7 @@ class MainActivity : BaseActivity() {
         val column = vertical(this)
 
         homeScroll = ScrollView(this)
-        homeContainer = vertical(this).apply { setPadding(dp(12), dp(8), dp(12), dp(96)) }
+        homeContainer = vertical(this).apply { setPadding(dimen(R.dimen.space_screen_horizontal), dp(8), dimen(R.dimen.space_screen_horizontal), dp(96)) }
         homeScroll.addView(homeContainer)
         buildHomePinnedList()
 
@@ -127,10 +132,10 @@ class MainActivity : BaseActivity() {
             menu.add(0, TAB_CATEGORIES, 2, R.string.screen_categories).setIcon(R.drawable.ic_category)
             setOnItemSelectedListener { applyTab(it.itemId); true }
             labelVisibilityMode = com.google.android.material.navigation.NavigationBarView.LABEL_VISIBILITY_LABELED
-            itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary_container))
+            itemActiveIndicatorColor = android.content.res.ColorStateList.valueOf(primaryContainerColor())
             itemIconTintList = android.content.res.ColorStateList(
                 arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-                intArrayOf(color(R.color.ck_on_primary_container), color(R.color.ck_on_surface_variant)))
+                intArrayOf(onPrimaryContainerColor(), color(R.color.ck_on_surface_variant)))
         }
         column.addView(panes, lp(h = 0, weight = 1f))
         column.addView(nav, lp())
@@ -227,7 +232,7 @@ class MainActivity : BaseActivity() {
         }
         search = TextInputEditText(til.context).apply {
             maxLines = 1; isSingleLine = true
-            textSize = 15f; minHeight = dp(44); minimumHeight = dp(44)
+            setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, resources.getDimension(R.dimen.text_body_large)); minHeight = dimen(R.dimen.touch_min); minimumHeight = dimen(R.dimen.touch_min)
             setPadding(paddingLeft, dp(10), paddingRight, dp(10))
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
@@ -242,10 +247,10 @@ class MainActivity : BaseActivity() {
         listOf(ListFilter.ALL to R.string.filter_all, ListFilter.FAVORITES to R.string.filter_favorites, ListFilter.RECENT to R.string.filter_recent).forEach { (f, label) ->
             segment.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                 id = View.generateViewId(); tag = f; setText(label); isCheckable = true
-                insetTop = 0; insetBottom = 0; minHeight = dp(38); minimumHeight = dp(38)
+                insetTop = 0; insetBottom = 0; minHeight = dimen(R.dimen.touch_min); minimumHeight = dimen(R.dimen.touch_min)
                 setPadding(dp(4), 0, dp(4), 0); minWidth = 0; minimumWidth = 0
                 maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, dp(38), 1f))
+            }, LinearLayout.LayoutParams(0, dimen(R.dimen.touch_min), 1f))
         }
         segment.addOnButtonCheckedListener { g, id, checked ->
             if (syncingFilter) return@addOnButtonCheckedListener
@@ -259,15 +264,15 @@ class MainActivity : BaseActivity() {
             iconPadding = 0
             iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
             insetTop = 0; insetBottom = 0
-            minHeight = dp(38); minimumHeight = dp(38)
-            minWidth = dp(38); minimumWidth = dp(38)
+            minHeight = dimen(R.dimen.touch_min); minimumHeight = dimen(R.dimen.touch_min)
+            minWidth = dimen(R.dimen.touch_min); minimumWidth = dimen(R.dimen.touch_min)
             setPadding(0, 0, 0, 0)
             setOnClickListener { showSortMenu(it) }
         }
         filterRow = horizontal(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(segment, lp(0, -2, 1f))
-            addView(sortButton, lp(dp(38), dp(38)).margins(this@MainActivity, start = 8))
+            addView(sortButton, lp(dimen(R.dimen.touch_min), dimen(R.dimen.touch_min)).margins(this@MainActivity, start = 8))
         }
         pane.addView(filterRow, lp().margins(this, top = 6, start = 16, end = 16))
 
@@ -517,7 +522,7 @@ class MainActivity : BaseActivity() {
             }
         lifecycleScope.launch {
             ckApp.library.saveOrderAndGroups(allOrdered)
-            Snackbar.make(root, "Ungrouped: ${row.item.title}", Snackbar.LENGTH_SHORT).show()
+            Snackbar.make(root, getString(R.string.msg_ungrouped, row.item.title), Snackbar.LENGTH_SHORT).show()
         }
     }
 
@@ -540,7 +545,7 @@ class MainActivity : BaseActivity() {
 
     private fun showSortMenu(anchor: View) {
         PopupMenu(this, anchor).apply {
-            menu.add(0, 0, 0, "Custom Order")
+            menu.add(0, 0, 0, R.string.sort_custom_order)
             menu.add(0, 1, 1, getString(R.string.sort_title_az))
             setOnMenuItemClickListener {
                 vm.sort.value = if (it.itemId == 0) SortOrder.CUSTOM else SortOrder.TITLE_AZ
@@ -576,7 +581,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun render(v: LibraryView) {
-        sortButton.contentDescription = "Sort"
+        sortButton.contentDescription = getString(R.string.action_sort)
         sortButton.isEnabled = vm.filter.value != ListFilter.RECENT && v.query.isBlank()
         sortButton.alpha = if (sortButton.isEnabled) 1f else 0.45f
         syncingFilter = true
@@ -608,11 +613,7 @@ class MainActivity : BaseActivity() {
     }
 
     private fun showState(loading: Boolean = false, message: Int, action: Int? = null, onAction: (() -> Unit)? = null) {
-        stateBox.removeAllViews()
-        stateBox.visibility = View.VISIBLE
-        if (loading) stateBox.addView(ProgressBar(this))
-        stateBox.addView(text(this, message).apply { gravity = Gravity.CENTER }, lp().margins(this, top = 8))
-        if (action != null && onAction != null) stateBox.addView(button(this, action) { onAction() }, lp(-2, -2).margins(this, top = 16))
+        populateStateBox(this, stateBox, loading, message, action, onAction)
     }
 
     private fun renderCategories(lib: Library) {
@@ -667,7 +668,7 @@ class MainActivity : BaseActivity() {
             homeContainer.addView(text(this, getString(R.string.home_pinned), TextRole.HEADER), lp().margins(this, top = 8, start = 4, bottom = 6))
             homeAdapter.query = ""
             homeAdapter.submitRows(pinnedRows)
-            homeContainer.addView(homeList, lp().margins(this, start = -14, end = -14))
+            homeContainer.addView(homeList, lp().margins(this, start = -16, end = -16))
         }
 
         if (otherGroups.isNotEmpty()) {
@@ -687,6 +688,11 @@ class MainActivity : BaseActivity() {
             homeContainer.addView(text(this, getString(R.string.home_recent), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
             quickCommands.forEach { row -> homeContainer.addView(buildHomeCommandCard(row)) }
         }
+        if (pinnedRows.isEmpty() && otherGroups.isEmpty() && favs.isEmpty() && quickCommands.isEmpty() && homeContainer.childCount == 0) {
+            val emptyBox = vertical(this).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(48), dp(24), dp(32)) }
+            populateStateBox(this, emptyBox, message = R.string.home_empty_hint, action = R.string.action_add_first) { openEditor(null) }
+            homeContainer.addView(emptyBox, lp())
+        }
     }
 
     private fun buildHomeGroupBox(members: List<ItemRow>): View {
@@ -694,10 +700,9 @@ class MainActivity : BaseActivity() {
         val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: getString(R.string.group_default_name)
         val pinned = members.any { it.item.groupPinned }
 
-        val onBand = color(R.color.ck_on_primary_container)
+        val onBand = onPrimaryContainerColor()
+        val touchMin = dimen(R.dimen.touch_min)
         val titleView = text(this, title, TextRole.TITLE).apply {
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            textSize = 17f
             setTextColor(onBand)
             maxLines = 1
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -705,23 +710,21 @@ class MainActivity : BaseActivity() {
         }
         val pinBtn = ItemAdapter.iconButton(this, R.drawable.ic_pin).apply {
             contentDescription = getString(if (pinned) R.string.action_unpin else R.string.action_pin)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_primary_container))
+            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
+            imageTintList = android.content.res.ColorStateList.valueOf(if (pinned) primaryColor() else onBand)
             setOnClickListener { lifecycleScope.launch { ckApp.library.setGroupPinned(gid, !pinned) } }
         }
         val editBtn = ItemAdapter.iconButton(this, R.drawable.ic_edit).apply {
             contentDescription = getString(R.string.hint_group_name)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            setPadding(dp(6), dp(6), dp(6), dp(6))
+            layoutParams = LinearLayout.LayoutParams(touchMin, touchMin)
             imageTintList = android.content.res.ColorStateList.valueOf(onBand)
             setOnClickListener { askGroupRename(gid, title) }
         }
         val header = horizontal(this).apply {
             gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(44)
-            setBackgroundColor(color(R.color.ck_primary_container))
-            setPadding(dp(14), dp(2), dp(4), dp(2))
+            minimumHeight = touchMin
+            setBackgroundColor(primaryContainerColor())
+            setPadding(dimen(R.dimen.space_4), dp(4), dp(4), dp(4))
             addView(titleView, lp(0, -2, 1f))
             addView(editBtn)
             addView(pinBtn)
@@ -735,9 +738,9 @@ class MainActivity : BaseActivity() {
             addView(rows)
         }
         return card(this, col).apply {
-            radius = dp(18).toFloat()
+            radius = resources.getDimension(R.dimen.radius_large)
             strokeWidth = dp(2)
-            strokeColor = color(if (pinned) R.color.ck_primary else R.color.ck_surface_variant)
+            strokeColor = if (pinned) primaryColor() else color(R.color.ck_outline)
             setCardBackgroundColor(color(R.color.ck_surface_variant))
             layoutParams = lp().margins(this@MainActivity, bottom = 10)
         }
@@ -751,8 +754,8 @@ class MainActivity : BaseActivity() {
             setTypeface(typeface, android.graphics.Typeface.BOLD)
         }
         val copy = ItemAdapter.iconButton(this, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) }
-            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary))
+            layoutParams = LinearLayout.LayoutParams(dimen(R.dimen.touch_min), dimen(R.dimen.touch_min)).apply { marginStart = dp(8) }
+            imageTintList = android.content.res.ColorStateList.valueOf(primaryColor())
             contentDescription = getString(R.string.action_copy_item, row.item.title)
             setOnClickListener {
                 actions.copy(row.item)
@@ -793,8 +796,9 @@ class MainActivity : BaseActivity() {
             addView(preview, lp().margins(this@MainActivity, top = 4))
         }
         val copy = ItemAdapter.iconButton(this, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)).apply { marginStart = dp(6) }
-            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary))
+            contentDescription = getString(R.string.action_copy_item, row.item.title)
+            layoutParams = LinearLayout.LayoutParams(dimen(R.dimen.touch_min), dimen(R.dimen.touch_min)).apply { marginStart = dp(8) }
+            imageTintList = android.content.res.ColorStateList.valueOf(primaryColor())
             setOnClickListener {
                 actions.copy(row.item)
                 setImageResource(R.drawable.ic_check)
@@ -855,9 +859,9 @@ class MainActivity : BaseActivity() {
                 val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
                 h.sub.text = getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status
                 val fresh = c.id == highlightCategoryId
-                h.root.strokeWidth = if (fresh) dp(4) else dp(1)
-                h.root.strokeColor = color(if (fresh) R.color.ck_primary else R.color.ck_surface_variant)
-                h.root.setCardBackgroundColor(color(if (fresh) R.color.ck_primary_container else R.color.ck_surface))
+                h.root.strokeWidth = if (fresh) dp(3) else dimen(R.dimen.border_width)
+                h.root.strokeColor = if (fresh) primaryColor() else color(R.color.ck_outline)
+                h.root.setCardBackgroundColor(if (fresh) primaryContainerColor() else color(R.color.ck_surface))
                 val open = {
                     vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
                 }

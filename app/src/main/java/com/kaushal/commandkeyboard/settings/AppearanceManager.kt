@@ -6,9 +6,10 @@ import androidx.appcompat.app.AppCompatDelegate
 import androidx.core.os.LocaleListCompat
 import com.kaushal.commandkeyboard.data.repo.SettingsRepository
 import com.kaushal.commandkeyboard.data.repo.ThemeMode
+import com.kaushal.commandkeyboard.ui.theme.AccentTheme
 import java.util.Locale
 
-/** Applies language and theme. Activities use AppCompat; the keyboard service wraps its own context. */
+/** Applies language, theme mode, and accent. Activities use AppCompat; the keyboard service wraps its own context. */
 object AppearanceManager {
     fun applyAll(settings: SettingsRepository) {
         applyLanguage(settings.language)
@@ -29,6 +30,10 @@ object AppearanceManager {
             ThemeMode.DARK -> AppCompatDelegate.MODE_NIGHT_YES
         }
         if (AppCompatDelegate.getDefaultNightMode() != wanted) AppCompatDelegate.setDefaultNightMode(wanted)
+    }
+
+    fun applyAccent(context: Context, accent: AccentTheme) {
+        context.theme.applyStyle(accent.overlayRes, true)
     }
 
     /** For the InputMethodService: a context with the chosen language and day/night resources. */

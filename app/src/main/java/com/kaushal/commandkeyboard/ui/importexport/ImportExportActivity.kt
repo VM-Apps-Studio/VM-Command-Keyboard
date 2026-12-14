@@ -25,6 +25,7 @@ import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.card
 import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.lp
@@ -72,7 +73,7 @@ class ImportExportActivity : BaseActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
+        body = vertical(this).apply { setPadding(dimen(R.dimen.space_screen_horizontal), dp(8), dimen(R.dimen.space_screen_horizontal), dimen(R.dimen.space_8)) }
         status = text(this, "", TextRole.BODY)
         body.addView(status, lp().margins(this, bottom = 8))
         section(R.string.ie_backup_title, R.string.ie_backup_body, R.string.action_export_backup) {
@@ -89,7 +90,7 @@ class ImportExportActivity : BaseActivity() {
     }
 
     private fun section(title: Int, desc: Int, action: Int, onClick: () -> Unit) {
-        val col = vertical(this, dp(16)).apply {
+        val col = vertical(this, dimen(R.dimen.space_card_padding)).apply {
             addView(text(this@ImportExportActivity, title, TextRole.TITLE))
             addView(text(this@ImportExportActivity, desc), lp().margins(this@ImportExportActivity, top = 4))
             addView(button(this@ImportExportActivity, action) { onClick() }, lp(-2, -2).margins(this@ImportExportActivity, top = 8))
@@ -99,7 +100,7 @@ class ImportExportActivity : BaseActivity() {
 
     private fun setStatus(res: Int, error: Boolean, vararg args: Any) {
         status.text = getString(res, *args)
-        status.setTextColor(color(if (error) R.color.ck_error else R.color.ck_primary))
+        status.setTextColor(color(if (error) R.color.ck_error else R.color.ck_success))
     }
 
     private fun backupFileName(): String =

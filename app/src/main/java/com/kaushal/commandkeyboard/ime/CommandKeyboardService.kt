@@ -65,6 +65,7 @@ class CommandKeyboardService : InputMethodService(), KeyboardCallbacks {
     override fun onCreateInputView(): View {
         ui?.release()
         val themed = ContextThemeWrapper(AppearanceManager.keyboardContext(this, settings), R.style.Theme_CK_Keyboard)
+        AppearanceManager.applyAccent(themed, settings.accent)
         uiContext = themed
         uiConfigKey = configKey()
         val newUi = KeyboardUi(themed, this)
@@ -72,7 +73,7 @@ class CommandKeyboardService : InputMethodService(), KeyboardCallbacks {
         return newUi.root
     }
 
-    private fun configKey() = settings.language + settings.theme.name +
+    private fun configKey() = settings.language + settings.theme.name + settings.accent.name + settings.textScale.name +
         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) + resources.configuration.orientation
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
