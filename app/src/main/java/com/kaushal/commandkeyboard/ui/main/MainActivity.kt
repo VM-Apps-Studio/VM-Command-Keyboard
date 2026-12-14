@@ -74,7 +74,7 @@ class MainActivity : BaseActivity() {
     private lateinit var actions: ItemActions
     private lateinit var root: FrameLayout
     private lateinit var homeContainer: LinearLayout
-    private lateinit var homeScroll: ScrollView
+    private lateinit var homeScroll: LinearLayout
     private lateinit var libraryPane: LinearLayout
     private lateinit var categoriesScroll: LinearLayout
     private var catRvView: RecyclerView? = null
@@ -105,10 +105,11 @@ class MainActivity : BaseActivity() {
         root = FrameLayout(this)
         val column = vertical(this)
 
-        homeScroll = ScrollView(this)
-        homeContainer = vertical(this).apply { setPadding(dp(12), dp(8), dp(12), dp(96)) }
-        homeScroll.addView(homeContainer)
+        homeScroll = vertical(this)
+        homeContainer = vertical(this).apply { setPadding(dp(12), dp(8), dp(12), 0) }
+        homeScroll.addView(homeContainer, lp())
         buildHomePinnedList()
+        homeScroll.addView(homeList, lp(h = 0, weight = 1f))
 
         libraryPane = buildLibraryPane()
 
@@ -287,7 +288,9 @@ class MainActivity : BaseActivity() {
             onRenameGroup = { gid, current -> askGroupRename(gid, current) },
             onTogglePinGroup = { gid, pin -> lifecycleScope.launch { ckApp.library.setGroupPinned(gid, pin) } },
             onUngroupItem = { row -> confirmOrUngroup(row) },
-            onStartDrag = { vh -> touchHelper.startDrag(vh) }
+            onStartDrag = { vh -> touchHelper.startDrag(vh) },
+            onMembersChanged = { gid, ordered, out, below -> persistMembers(gid, ordered, out, below) },
+            onDragState = { isDragging = it }
         )
         list = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
@@ -295,7 +298,7 @@ class MainActivity : BaseActivity() {
             clipToPadding = false; setPadding(0, dp(4), 0, dp(88))
         }
         (list.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
-        touchHelper = buildDragHelper(list, adapter)
+        touchHelper = buildDragHelper(list, adapter, restrictUnpinned = false)
 
         stateBox = vertical(this).apply { gravity = Gravity.CENTER; setPadding(dp(24), dp(32), dp(24), dp(32)) }
         val frame = FrameLayout(this).apply {
@@ -305,7 +308,7 @@ class MainActivity : BaseActivity() {
         return pane
     }
 
-    /** The pinned list on the Home tab: same cards, same drag-to-reorder and drag-to-group as the Library. */
+    /** The list on the Home tab: same cards, same drag-to-reorder / drag-to-group as the Library. */
     private fun buildHomePinnedList() {
         homeAdapter = ItemAdapter(
             onOpen = { openEditor(it.item.id) },
@@ -314,30 +317,30 @@ class MainActivity : BaseActivity() {
             onRenameGroup = { gid, current -> askGroupRename(gid, current) },
             onTogglePinGroup = { gid, pin -> lifecycleScope.launch { ckApp.library.setGroupPinned(gid, pin) } },
             onUngroupItem = { row -> confirmOrUngroup(row) },
-            onStartDrag = { vh -> homeTouchHelper.startDrag(vh) }
+            onStartDrag = { vh -> homeTouchHelper.startDrag(vh) },
+            onMembersChanged = { gid, ordered, out, below -> persistMembers(gid, ordered, out, below) },
+            onDragState = { isDragging = it }
         )
-        homeList = object : RecyclerView(this@MainActivity) {
-            override fun onMeasure(widthSpec: Int, heightSpec: Int) {
-                super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(Int.MAX_VALUE shr 2, View.MeasureSpec.AT_MOST))
-            }
-        }.apply {
+        homeList = RecyclerView(this).apply {
             layoutManager = LinearLayoutManager(this@MainActivity)
             this.adapter = this@MainActivity.homeAdapter
-            isNestedScrollingEnabled = false
-            overScrollMode = View.OVER_SCROLL_NEVER
+            clipToPadding = false
+            setPadding(0, dp(4), 0, dp(96))
         }
         (homeList.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
-        homeTouchHelper = buildDragHelper(homeList, homeAdapter)
+        homeTouchHelper = buildDragHelper(homeList, homeAdapter, restrictUnpinned = true)
     }
 
     /**
      * Long-press a card, then drag. Moving it past other cards changes the order. Holding it still over another
-     * card (more than half overlapping) for a moment outlines that card; letting go then makes a group.
-     * Pinned and not-pinned cards never mix. Everything is tracked by stable ids (the held view is null
-     * when the gesture ends, which is why the old code never grouped anything).
+     * card (or touching the edge of a group) for a moment outlines that card; letting go then makes or joins a
+     * group. Pinned and not-pinned cards never mix. Everything is tracked by stable ids (the held view is null
+     * when the gesture ends).
+     * [restrictUnpinned]: on Home the unpinned Favorites/Recent are ordered by use, so only groups can be reordered there.
      */
-    private fun buildDragHelper(rv: RecyclerView, ad: ItemAdapter): ItemTouchHelper {
+    private fun buildDragHelper(rv: RecyclerView, ad: ItemAdapter, restrictUnpinned: Boolean): ItemTouchHelper {
         val handler = Handler(Looper.getMainLooper())
+        var active = false
         var draggedId: String? = null
         var hoverId: String? = null
         var hoverReady = false
@@ -358,24 +361,37 @@ class MainActivity : BaseActivity() {
             hoverReady = false
             ad.mergeTargetPosition = -1
         }
+        fun canReorder(a: DisplayEntry, b: DisplayEntry): Boolean {
+            if (a is DisplayEntry.Label || b is DisplayEntry.Label) return false
+            if (a.isPinnedEntry() != b.isPinnedEntry()) return false
+            if (restrictUnpinned && !a.isPinnedEntry()) return a is DisplayEntry.Group && b is DisplayEntry.Group
+            return true
+        }
 
         val callback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
             override fun isLongPressDragEnabled(): Boolean = false
 
+            override fun getMovementFlags(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder): Int {
+                val e = ad.currentEntries().getOrNull(viewHolder.bindingAdapterPosition)
+                return if (e == null || e is DisplayEntry.Label) 0 else super.getMovementFlags(recyclerView, viewHolder)
+            }
+
             override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
                 super.onSelectedChanged(viewHolder, actionState)
                 if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    active = true
                     isDragging = true
                     draggedId = ad.currentEntries().getOrNull(viewHolder.bindingAdapterPosition)?.stableId
                     viewHolder.itemView.alpha = 0.9f
-                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && isDragging) {
+                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && active) {
                     val entries = ad.currentEntries()
                     val dragPos = entries.indexOfFirst { it.stableId == draggedId }
                     val targetPos = if (hoverReady) entries.indexOfFirst { it.stableId == hoverId } else -1
                     clearHover()
                     draggedId = null
+                    active = false
                     isDragging = false
-                    persistDragResult(ad, dragPos, targetPos)
+                    persistDragResult(ad, dragPos, targetPos, restrictUnpinned)
                 }
             }
 
@@ -405,6 +421,7 @@ class MainActivity : BaseActivity() {
                     val pos = recyclerView.getChildAdapterPosition(child)
                     if (pos == RecyclerView.NO_POSITION) continue
                     val other = entries.getOrNull(pos) ?: continue
+                    if (other is DisplayEntry.Label) continue
                     if (other.isPinnedEntry() != dragged.isPinnedEntry()) continue
                     val overlap = minOf(bottom, child.bottom.toFloat()) - maxOf(top, child.top.toFloat())
                     // Measured against the smaller of the two cards: a group (however many commands it holds)
@@ -431,7 +448,7 @@ class MainActivity : BaseActivity() {
                 val es = ad.currentEntries()
                 val a = es.getOrNull(from) ?: return false
                 val b = es.getOrNull(to) ?: return false
-                if (a.isPinnedEntry() != b.isPinnedEntry()) return false
+                if (!canReorder(a, b)) return false
                 ad.swapEntries(from, to)
                 return true
             }
@@ -443,60 +460,116 @@ class MainActivity : BaseActivity() {
         return helper
     }
 
-    private fun persistDragResult(ad: ItemAdapter, draggedPos: Int, mergeTargetPos: Int) {
-        val current = ad.currentEntries().toMutableList()
-        val groupName = getString(R.string.group_default_name)
-        var createdGroupId: String? = null
-
-        if (mergeTargetPos in current.indices && draggedPos in current.indices && mergeTargetPos != draggedPos) {
-            val dragged = current[draggedPos]
-            val target = current[mergeTargetPos]
-            if (dragged is DisplayEntry.Single) {
-                when (target) {
-                    is DisplayEntry.Single -> {
-                        val gid = UUID.randomUUID().toString()
-                        createdGroupId = gid
-                        val pin = target.row.item.isPinned
-                        val m1 = target.row.copy(item = target.row.item.copy(groupId = gid, groupTitle = groupName, groupPinned = pin, isPinned = false))
-                        val m2 = dragged.row.copy(item = dragged.row.item.copy(groupId = gid, groupTitle = groupName, groupPinned = pin, isPinned = false))
-                        current[mergeTargetPos] = DisplayEntry.Group(gid, groupName, pin, listOf(m1, m2))
-                        current.removeAt(draggedPos)
-                    }
-                    is DisplayEntry.Group -> {
-                        val mNew = dragged.row.copy(item = dragged.row.item.copy(
-                            groupId = target.groupId,
-                            groupTitle = target.title,
-                            groupPinned = target.pinned,
-                            isPinned = false
-                        ))
-                        current[mergeTargetPos] = target.copy(members = target.members + mNew)
-                        current.removeAt(draggedPos)
-                    }
-                }
-            }
-        }
-
-        val flattened = mutableListOf<ItemEntity>()
-        for (entry in current) {
-            when (entry) {
-                is DisplayEntry.Single -> flattened.add(entry.row.item)
-                is DisplayEntry.Group -> entry.members.forEach { flattened.add(it.item) }
-            }
-        }
-        val stateReady = vm.view.value.state as? LoadState.Ready
-        val inFlattenedIds = flattened.map { it.id }.toSet()
-        val remaining = stateReady?.library?.items
-            ?.filter { it.item.id !in inFlattenedIds }
+    private fun libraryInOrder(): List<ItemEntity>? =
+        (vm.view.value.state as? LoadState.Ready)?.library?.items
             ?.map { it.item }
             ?.sortedWith(compareBy<ItemEntity> { it.customOrder }.thenBy { it.id })
-            ?: emptyList()
+
+    /** Saves what a drop did: a new/bigger group, or a new order. Only the commands involved are touched. */
+    private fun persistDragResult(ad: ItemAdapter, draggedPos: Int, mergeTargetPos: Int, restrictUnpinned: Boolean) {
+        val entries = ad.currentEntries()
+        val all = libraryInOrder() ?: return
+        val groupName = getString(R.string.group_default_name)
+        val dragged = entries.getOrNull(draggedPos) ?: return
+        var newGroupId: String? = null
+        val result: List<ItemEntity>
+
+        val target = entries.getOrNull(mergeTargetPos)
+        if (dragged is DisplayEntry.Single && target != null && mergeTargetPos != draggedPos && target !is DisplayEntry.Label) {
+            // Join: the dragged command goes right after the last command of the target.
+            val gid: String
+            val title: String
+            val pin: Boolean
+            val targetIds: Set<Long>
+            when (target) {
+                is DisplayEntry.Single -> {
+                    gid = UUID.randomUUID().toString()
+                    newGroupId = gid
+                    title = groupName
+                    pin = target.row.item.isPinned
+                    targetIds = setOf(target.row.item.id)
+                }
+                is DisplayEntry.Group -> {
+                    gid = target.groupId
+                    title = target.title
+                    pin = target.pinned
+                    targetIds = target.members.map { it.item.id }.toSet()
+                }
+                is DisplayEntry.Label -> return
+            }
+            val draggedItemId = dragged.row.item.id
+            val without = all.filter { it.id != draggedItemId }
+            val lastIdx = without.indexOfLast { it.id in targetIds }
+            if (lastIdx < 0) return
+            val moved = all.first { it.id == draggedItemId }.copy(groupId = gid, groupTitle = title, groupPinned = pin, isPinned = false)
+            val updated = without.map {
+                if (it.id in targetIds) it.copy(groupId = gid, groupTitle = title, groupPinned = pin, isPinned = false) else it
+            }.toMutableList()
+            updated.add(lastIdx + 1, moved)
+            result = updated
+        } else {
+            // Reorder: the cards of the same kind take the places of the same cards, in their new order.
+            fun zone(e: DisplayEntry): Int = when {
+                e is DisplayEntry.Label -> -1
+                e.isPinnedEntry() -> 0
+                restrictUnpinned && e is DisplayEntry.Group -> 1
+                restrictUnpinned -> 2
+                else -> 1
+            }
+            val z = zone(dragged)
+            val flat = mutableListOf<ItemEntity>()
+            for (e in entries) {
+                if (zone(e) != z) continue
+                when (e) {
+                    is DisplayEntry.Single -> flat.add(e.row.item)
+                    is DisplayEntry.Group -> e.members.forEach { flat.add(it.item) }
+                    is DisplayEntry.Label -> {}
+                }
+            }
+            val ids = flat.map { it.id }.toSet()
+            val slots = all.indices.filter { all[it].id in ids }
+            if (slots.size != flat.size) return
+            val reordered = all.toMutableList()
+            flat.forEachIndexed { i, e -> reordered[slots[i]] = e }
+            result = reordered
+        }
 
         if (ad === adapter) vm.sort.value = SortOrder.CUSTOM
-        val newGroupId = createdGroupId
+        val groupToName = newGroupId
         lifecycleScope.launch {
-            ckApp.library.saveOrderAndGroups(flattened + remaining)
-            if (newGroupId != null) askGroupRename(newGroupId, groupName)
+            ckApp.library.saveOrderAndGroups(result)
+            if (groupToName != null) askGroupRename(groupToName, groupName)
         }
+    }
+
+    /** Commands inside a group were reordered, or one was dragged out of the group (ungrouped). */
+    private fun persistMembers(groupId: String, ordered: List<ItemRow>, out: ItemRow?, below: Boolean) {
+        val all = libraryInOrder() ?: return
+        val byId = all.associateBy { it.id }
+        val orderedIds = ordered.map { it.item.id }
+        val outId = out?.item?.id
+        val groupPinned = all.any { it.groupId == groupId && it.groupPinned }
+        val keep = orderedIds.filter { it != outId }.mapNotNull { byId[it] }
+        // members hidden by a filter stay in the group, after the visible ones
+        val hidden = all.filter { it.groupId == groupId && it.id !in orderedIds }
+        val taken = outId?.let { byId[it] }?.copy(groupId = "", groupTitle = "", groupPinned = false, isPinned = groupPinned)
+
+        val result = mutableListOf<ItemEntity>()
+        var emitted = false
+        for (e in all) {
+            if (e.groupId == groupId) {
+                if (!emitted) {
+                    emitted = true
+                    if (taken != null && !below) result.add(taken)
+                    result.addAll(keep)
+                    result.addAll(hidden)
+                    if (taken != null && below) result.add(taken)
+                }
+            } else {
+                result.add(e)
+            }
+        }
+        lifecycleScope.launch { ckApp.library.saveOrderAndGroups(result) }
     }
 
     private fun askChangeCategory(row: ItemRow) {
@@ -664,160 +737,27 @@ class MainActivity : BaseActivity() {
         val pinnedRows = ordered.filter {
             it.item.groupId in pinnedGroupIds || (it.item.isPinned && it.item.groupId !in validGroups.keys)
         }
-        val otherGroups = validGroups.filter { it.key !in pinnedGroupIds }.values.toList()
+        val otherGroupRows = ordered.filter { it.item.groupId in validGroups.keys && it.item.groupId !in pinnedGroupIds }
         // A plain command: not pinned, not inside any group (those are shown in their own place).
         fun plain(r: ItemRow) = !r.item.isPinned && r.item.groupId !in validGroups.keys
 
-        if (pinnedRows.isNotEmpty()) {
-            homeContainer.addView(text(this, getString(R.string.home_pinned), TextRole.HEADER), lp().margins(this, top = 8, start = 4, bottom = 6))
-            homeAdapter.query = ""
-            homeAdapter.submitRows(pinnedRows)
-            homeContainer.addView(homeList, lp().margins(this, start = -14, end = -14))
-        }
-
-        if (otherGroups.isNotEmpty()) {
-            homeContainer.addView(text(this, getString(R.string.home_groups), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
-            otherGroups.forEach { members -> homeContainer.addView(buildHomeGroupBox(members)) }
-        }
-
         val favs = ordered.filter { it.item.isFavorite && plain(it) }
-        if (favs.isNotEmpty()) {
-            homeContainer.addView(text(this, getString(R.string.filter_favorites), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
-            favs.forEach { row -> homeContainer.addView(buildHomeCommandCard(row)) }
-        }
+        val recent = if (favs.isEmpty() && validGroups.isEmpty() && pinnedRows.isEmpty()) ordered.take(12)
+        else lib.recent.filter { r -> plain(r) && favs.none { it.item.id == r.item.id } }
 
-        val quickCommands = if (favs.isEmpty() && validGroups.isEmpty() && pinnedRows.isEmpty()) ordered.take(12)
-        else lib.recent.filter { plain(it) }
-        if (quickCommands.isNotEmpty()) {
-            homeContainer.addView(text(this, getString(R.string.home_recent), TextRole.HEADER), lp().margins(this, top = 12, start = 4, bottom = 6))
-            quickCommands.forEach { row -> homeContainer.addView(buildHomeCommandCard(row)) }
+        // Everything on Home is one list, so every card can be held, dragged, grouped and ungrouped here too.
+        val entries = mutableListOf<DisplayEntry>()
+        fun section(title: Int, rows: List<ItemRow>) {
+            if (rows.isEmpty()) return
+            entries.add(DisplayEntry.Label(getString(title)))
+            entries.addAll(homeAdapter.buildEntries(rows))
         }
-    }
-
-    private fun buildHomeGroupBox(members: List<ItemRow>): View {
-        val gid = members.first().item.groupId
-        val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: getString(R.string.group_default_name)
-        val pinned = members.any { it.item.groupPinned }
-
-        val onBand = color(R.color.ck_on_primary_container)
-        val titleView = text(this, title, TextRole.TITLE).apply {
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-            textSize = 17f
-            setTextColor(onBand)
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setOnClickListener { askGroupRename(gid, title) }
-        }
-        val pinBtn = ItemAdapter.iconButton(this, R.drawable.ic_pin).apply {
-            contentDescription = getString(if (pinned) R.string.action_unpin else R.string.action_pin)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            imageTintList = android.content.res.ColorStateList.valueOf(color(if (pinned) R.color.ck_primary else R.color.ck_on_primary_container))
-            setOnClickListener { lifecycleScope.launch { ckApp.library.setGroupPinned(gid, !pinned) } }
-        }
-        val editBtn = ItemAdapter.iconButton(this, R.drawable.ic_edit).apply {
-            contentDescription = getString(R.string.hint_group_name)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            imageTintList = android.content.res.ColorStateList.valueOf(onBand)
-            setOnClickListener { askGroupRename(gid, title) }
-        }
-        val header = horizontal(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(44)
-            setBackgroundColor(color(R.color.ck_primary_container))
-            setPadding(dp(14), dp(2), dp(4), dp(2))
-            addView(titleView, lp(0, -2, 1f))
-            addView(editBtn)
-            addView(pinBtn)
-        }
-        val rows = vertical(this).apply {
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            members.forEach { m -> addView(buildHomeMemberRow(m)) }
-        }
-        val col = vertical(this).apply {
-            addView(header)
-            addView(rows)
-        }
-        return card(this, col).apply {
-            radius = dp(18).toFloat()
-            strokeWidth = dp(2)
-            strokeColor = color(if (pinned) R.color.ck_primary else R.color.ck_surface_variant)
-            setCardBackgroundColor(color(R.color.ck_surface_variant))
-            layoutParams = lp().margins(this@MainActivity, bottom = 10)
-        }
-    }
-
-    /** A command inside a group on Home: only its title and the copy button. */
-    private fun buildHomeMemberRow(row: ItemRow): View {
-        val title = text(this, row.item.title, TextRole.TITLE).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        val copy = ItemAdapter.iconButton(this, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(4) }
-            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary))
-            contentDescription = getString(R.string.action_copy_item, row.item.title)
-            setOnClickListener {
-                actions.copy(row.item)
-                setImageResource(R.drawable.ic_check)
-                postDelayed({ setImageResource(R.drawable.ic_content_copy) }, 1400L)
-            }
-        }
-        val inner = horizontal(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = dp(48)
-            setPadding(dp(12), dp(2), dp(4), dp(2))
-            addView(title, lp(0, -2, 1f))
-            addView(copy)
-        }
-        return card(this, inner).apply {
-            radius = dp(12).toFloat()
-            layoutParams = lp().margins(this@MainActivity, bottom = 4)
-            setOnClickListener { openEditor(row.item.id) }
-            setOnLongClickListener { showRowMenu(row, it); true }
-        }
-    }
-
-    private fun buildHomeCommandCard(row: ItemRow, compact: Boolean = false): View {
-        val title = text(this, row.item.title, TextRole.TITLE).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTypeface(typeface, android.graphics.Typeface.BOLD)
-        }
-        val preview = text(this, if (row.item.isSensitive) "••••••" else row.item.content.trim(), TextRole.MONO).apply {
-            maxLines = 2
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            textSize = 12.5f
-            setBackgroundColor(color(R.color.ck_surface_variant))
-            setPadding(dp(8), dp(5), dp(8), dp(5))
-        }
-        val texts = vertical(this).apply {
-            addView(title)
-            addView(preview, lp().margins(this@MainActivity, top = 4))
-        }
-        val copy = ItemAdapter.iconButton(this, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(42), dp(46)).apply { marginStart = dp(6) }
-            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_primary))
-            setOnClickListener {
-                actions.copy(row.item)
-                setImageResource(R.drawable.ic_check)
-                postDelayed({ setImageResource(R.drawable.ic_content_copy) }, 1400L)
-            }
-        }
-        val inner = horizontal(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(8), dp(4), dp(8))
-            addView(texts, lp(0, -2, 1f))
-            addView(copy)
-        }
-        return card(this, inner).apply {
-            radius = dp(if (compact) 12 else 16).toFloat()
-            layoutParams = lp().margins(this@MainActivity, bottom = if (compact) 4 else 8)
-            setOnClickListener { openEditor(row.item.id) }
-            setOnLongClickListener { showRowMenu(row, it); true }
-        }
+        section(R.string.home_pinned, pinnedRows)
+        section(R.string.home_groups, otherGroupRows)
+        section(R.string.filter_favorites, favs)
+        section(R.string.home_recent, recent)
+        homeAdapter.query = ""
+        homeAdapter.submitEntries(entries)
     }
 
     private var highlightCategoryId = -1L

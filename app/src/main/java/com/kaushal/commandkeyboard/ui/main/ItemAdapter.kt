@@ -2,6 +2,7 @@ package com.kaushal.commandkeyboard.ui.main
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,8 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.content.ContextCompat
+import androidx.recyclerview.widget.ItemTouchHelper
+import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.card.MaterialCardView
 import com.kaushal.commandkeyboard.R
@@ -44,12 +47,17 @@ sealed class DisplayEntry {
     ) : DisplayEntry() {
         override val stableId = "grp_$groupId"
     }
+    /** A small section heading (Pinned, Groups, ...). Not draggable. */
+    data class Label(val text: String) : DisplayEntry() {
+        override val stableId = "label_$text"
+    }
 }
 
 /** Pinned commands and pinned groups live in the top zone; dragging never mixes the two zones. */
 fun DisplayEntry.isPinnedEntry(): Boolean = when (this) {
     is DisplayEntry.Single -> row.item.isPinned
     is DisplayEntry.Group -> pinned
+    is DisplayEntry.Label -> false
 }
 
 class ItemAdapter(
@@ -59,7 +67,10 @@ class ItemAdapter(
     private val onRenameGroup: (String, String) -> Unit = { _, _ -> },
     private val onTogglePinGroup: (String, Boolean) -> Unit = { _, _ -> },
     private val onUngroupItem: (ItemRow) -> Unit = {},
-    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit = {}
+    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit = {},
+    /** (groupId, commands of the group in their new order, a command taken out of the group or null, taken out below?) */
+    private val onMembersChanged: (String, List<ItemRow>, ItemRow?, Boolean) -> Unit = { _, _, _, _ -> },
+    private val onDragState: (Boolean) -> Unit = {}
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
 
     private val entries = mutableListOf<DisplayEntry>()
@@ -82,8 +93,9 @@ class ItemAdapter(
 
     fun currentEntries(): List<DisplayEntry> = entries.toList()
 
-    fun submitRows(rows: List<ItemRow>) {
-        entries.clear()
+    /** Turns rows into cards: a group (2 or more rows sharing a groupId) becomes one entry. */
+    fun buildEntries(rows: List<ItemRow>): List<DisplayEntry> {
+        val out = mutableListOf<DisplayEntry>()
         val usedGroups = mutableSetOf<String>()
         val groupedMap = rows.filter { it.item.groupId.isNotBlank() }.groupBy { it.item.groupId }
         for (r in rows) {
@@ -93,12 +105,20 @@ class ItemAdapter(
                     val members = groupedMap[gid]!!
                     val title = members.firstOrNull { it.item.groupTitle.isNotBlank() }?.item?.groupTitle ?: "Command Group"
                     val pinned = members.any { it.item.groupPinned }
-                    entries.add(DisplayEntry.Group(gid, title, pinned, members))
+                    out.add(DisplayEntry.Group(gid, title, pinned, members))
                 }
             } else {
-                entries.add(DisplayEntry.Single(r))
+                out.add(DisplayEntry.Single(r))
             }
         }
+        return out
+    }
+
+    fun submitRows(rows: List<ItemRow>) = submitEntries(buildEntries(rows))
+
+    fun submitEntries(list: List<DisplayEntry>) {
+        entries.clear()
+        entries.addAll(list)
         notifyDataSetChanged()
     }
 
@@ -114,7 +134,10 @@ class ItemAdapter(
     override fun getItemViewType(position: Int): Int = when (entries[position]) {
         is DisplayEntry.Single -> 0
         is DisplayEntry.Group -> 1
+        is DisplayEntry.Label -> 2
     }
+
+    class LabelHolder(val tv: TextView) : RecyclerView.ViewHolder(tv)
 
     class SingleHolder(
         val root: MaterialCardView,
@@ -134,13 +157,20 @@ class ItemAdapter(
         val pinBtn: ImageButton,
         val renameBtn: ImageButton,
         val toggleBtn: ImageButton,
-        val childrenBox: LinearLayout
+        val memberList: RecyclerView,
+        val memberAdapter: MemberAdapter
     ) : RecyclerView.ViewHolder(root)
 
     private val mainHandler = Handler(Looper.getMainLooper())
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val ctx = parent.context
+        if (viewType == 2) {
+            val tv = text(ctx, "", TextRole.HEADER).apply {
+                layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(ctx.dp(18), ctx.dp(14), ctx.dp(18), ctx.dp(2)) }
+            }
+            return LabelHolder(tv)
+        }
         if (viewType == 1) {
             // The group name sits on its own tinted band (same colours in light and dark mode), so it stands
             // out from the commands inside the group.
@@ -181,12 +211,27 @@ class ItemAdapter(
                 addView(renameBtn)
                 addView(toggleBtn)
             }
-            val childrenBox = vertical(ctx).apply {
+            // The commands of a group are a small list of their own, so each one can be held and dragged
+            // (reorder inside the group, or drag it out of the group to ungroup it).
+            var memberHelper: ItemTouchHelper? = null
+            val memberAdapter = MemberAdapter(onOpen, onCopy, onMenu) { vh -> memberHelper?.startDrag(vh) }
+            val memberList = object : RecyclerView(ctx) {
+                override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+                    super.onMeasure(widthSpec, View.MeasureSpec.makeMeasureSpec(Int.MAX_VALUE shr 2, View.MeasureSpec.AT_MOST))
+                }
+            }.apply {
+                layoutManager = LinearLayoutManager(ctx)
+                adapter = memberAdapter
+                isNestedScrollingEnabled = false
+                overScrollMode = View.OVER_SCROLL_NEVER
+                itemAnimator = null
+                clipToPadding = false
                 setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(8))
             }
+            memberHelper = createMemberHelper(memberList, memberAdapter)
             val col = vertical(ctx).apply {
                 addView(header)
-                addView(childrenBox)
+                addView(memberList, lp())
             }
             val root = card(ctx, col).apply {
                 radius = ctx.dp(18).toFloat()
@@ -195,7 +240,11 @@ class ItemAdapter(
                     setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
                 }
             }
-            return GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, childrenBox)
+            val holder = GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, memberList, memberAdapter)
+            // Holding the name band moves the whole group.
+            header.setOnLongClickListener { onStartDrag(holder); true }
+            title.setOnLongClickListener { onStartDrag(holder); true }
+            return holder
         }
 
         val title = text(ctx, "", TextRole.TITLE).apply {
@@ -265,6 +314,7 @@ class ItemAdapter(
         when (val entry = entries[position]) {
             is DisplayEntry.Single -> bindSingle(holder as SingleHolder, entry.row, isMergeTarget)
             is DisplayEntry.Group -> bindGroup(holder as GroupHolder, entry, isMergeTarget)
+            is DisplayEntry.Label -> (holder as LabelHolder).tv.text = entry.text
         }
     }
 
@@ -323,53 +373,81 @@ class ItemAdapter(
             true
         }
 
-        h.childrenBox.removeAllViews()
-        h.childrenBox.visibility = if (isCollapsed) View.GONE else View.VISIBLE
-        if (!isCollapsed) {
-            grp.members.forEach { member ->
-                h.childrenBox.addView(buildMemberCard(ctx, member))
-            }
-        }
+        h.memberList.visibility = if (isCollapsed) View.GONE else View.VISIBLE
+        h.memberAdapter.submit(grp.groupId, grp.members, query)
     }
 
-    /** Inside a group only the title and the copy button are shown (no code), to keep groups short. */
-    private fun buildMemberCard(ctx: Context, row: ItemRow): View {
-        val title = text(ctx, "", TextRole.TITLE).apply {
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setTypeface(typeface, Typeface.BOLD)
-            text = highlight(ctx, row.item.title, query)
-        }
-        val copy = iconButton(ctx, R.drawable.ic_content_copy).apply {
-            layoutParams = LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
-            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
-            contentDescription = ctx.getString(R.string.action_copy_item, row.item.title)
-            setOnClickListener {
-                onCopy(row)
-                setImageResource(R.drawable.ic_check)
-                mainHandler.postDelayed({ setImageResource(R.drawable.ic_content_copy) }, 1400L)
+    private fun createMemberHelper(rv: RecyclerView, ma: MemberAdapter): ItemTouchHelper {
+        var dragging = false
+        var draggedId = -1L
+        var startOrder: List<Long> = emptyList()
+        var outside = 0   // -1: dragged out above the group, 1: below, 0: still inside
+        val callback = object : ItemTouchHelper.SimpleCallback(ItemTouchHelper.UP or ItemTouchHelper.DOWN, 0) {
+            override fun isLongPressDragEnabled(): Boolean = false
+
+            override fun onSelectedChanged(viewHolder: RecyclerView.ViewHolder?, actionState: Int) {
+                super.onSelectedChanged(viewHolder, actionState)
+                if (actionState == ItemTouchHelper.ACTION_STATE_DRAG && viewHolder != null) {
+                    dragging = true
+                    outside = 0
+                    val rows = ma.current()
+                    draggedId = rows.getOrNull(viewHolder.bindingAdapterPosition)?.item?.id ?: -1L
+                    startOrder = rows.map { it.item.id }
+                    viewHolder.itemView.alpha = 0.95f
+                    onDragState(true)
+                } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging) {
+                    dragging = false
+                    val rows = ma.current()
+                    val dragged = rows.firstOrNull { it.item.id == draggedId }
+                    val orderChanged = rows.map { it.item.id } != startOrder
+                    val groupId = ma.groupId
+                    val side = outside
+                    outside = 0
+                    draggedId = -1L
+                    onDragState(false)
+                    if (side != 0 && dragged != null) onMembersChanged(groupId, rows, dragged, side > 0)
+                    else if (orderChanged) onMembersChanged(groupId, rows, null, false)
+                }
             }
+
+            override fun clearView(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder) {
+                super.clearView(recyclerView, viewHolder)
+                viewHolder.itemView.alpha = 1f
+            }
+
+            override fun onChildDraw(
+                c: Canvas, recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder,
+                dX: Float, dY: Float, actionState: Int, isCurrentlyActive: Boolean
+            ) {
+                super.onChildDraw(c, recyclerView, viewHolder, dX, dY, actionState, isCurrentlyActive)
+                if (!isCurrentlyActive || actionState != ItemTouchHelper.ACTION_STATE_DRAG) return
+                val centerY = viewHolder.itemView.top + dY + viewHolder.itemView.height / 2f
+                val margin = recyclerView.context.dp(20)
+                val side = when {
+                    centerY < -margin -> -1
+                    centerY > recyclerView.height + margin -> 1
+                    else -> 0
+                }
+                if (side != outside) {
+                    outside = side
+                    // Fades while it is outside the group: letting go there takes it out of the group.
+                    viewHolder.itemView.alpha = if (side != 0) 0.5f else 0.95f
+                }
+            }
+
+            override fun onMove(recyclerView: RecyclerView, viewHolder: RecyclerView.ViewHolder, target: RecyclerView.ViewHolder): Boolean {
+                val from = viewHolder.bindingAdapterPosition
+                val to = target.bindingAdapterPosition
+                if (from == RecyclerView.NO_POSITION || to == RecyclerView.NO_POSITION) return false
+                ma.move(from, to)
+                return true
+            }
+
+            override fun onSwiped(viewHolder: RecyclerView.ViewHolder, direction: Int) {}
         }
-        val more = iconButton(ctx, R.drawable.ic_more_vert).apply {
-            layoutParams = LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(44))
-            contentDescription = ctx.getString(R.string.action_more)
-            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
-            setOnClickListener { onMenu(row, it) }
-        }
-        val innerRow = horizontal(ctx).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            minimumHeight = ctx.dp(48)
-            setPadding(ctx.dp(12), ctx.dp(2), ctx.dp(2), ctx.dp(2))
-            addView(title, lp(0, -2, 1f))
-            addView(copy)
-            addView(more)
-        }
-        return card(ctx, innerRow).apply {
-            radius = ctx.dp(12).toFloat()
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(3), 0, ctx.dp(3)) }
-            setOnClickListener { onOpen(row) }
-            setOnLongClickListener { onMenu(row, it); true }
-        }
+        val helper = ItemTouchHelper(callback)
+        helper.attachToRecyclerView(rv)
+        return helper
     }
 
     private fun triggerCopyWithFeedback(h: SingleHolder, row: ItemRow) {
@@ -400,5 +478,94 @@ class ItemAdapter(
             layoutParams = LinearLayout.LayoutParams(s, s)
             scaleType = android.widget.ImageView.ScaleType.CENTER
         }
+    }
+}
+
+/** The commands inside one group: only the title and the copy button are shown (no code), to keep groups short. */
+class MemberAdapter(
+    private val onOpen: (ItemRow) -> Unit,
+    private val onCopy: (ItemRow) -> Unit,
+    private val onMenu: (ItemRow, View) -> Unit,
+    private val onStartDrag: (RecyclerView.ViewHolder) -> Unit
+) : RecyclerView.Adapter<MemberAdapter.VH>() {
+
+    var groupId: String = ""
+        private set
+    private var query: String = ""
+    private val rows = mutableListOf<ItemRow>()
+
+    class VH(
+        val root: MaterialCardView,
+        val title: TextView,
+        val copy: ImageButton,
+        val more: ImageButton
+    ) : RecyclerView.ViewHolder(root)
+
+    fun current(): List<ItemRow> = rows.toList()
+
+    fun submit(groupId: String, list: List<ItemRow>, query: String) {
+        this.groupId = groupId
+        this.query = query
+        rows.clear()
+        rows.addAll(list)
+        notifyDataSetChanged()
+    }
+
+    fun move(from: Int, to: Int) {
+        if (from !in rows.indices || to !in rows.indices) return
+        val r = rows.removeAt(from)
+        rows.add(to, r)
+        notifyItemMoved(from, to)
+    }
+
+    override fun getItemCount(): Int = rows.size
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+        val ctx = parent.context
+        val title = text(ctx, "", TextRole.TITLE).apply {
+            maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTypeface(typeface, Typeface.BOLD)
+        }
+        val copy = ItemAdapter.iconButton(ctx, R.drawable.ic_content_copy).apply {
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(44)).apply { marginStart = ctx.dp(4) }
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
+        }
+        val more = ItemAdapter.iconButton(ctx, R.drawable.ic_more_vert).apply {
+            layoutParams = LinearLayout.LayoutParams(ctx.dp(32), ctx.dp(44))
+            contentDescription = ctx.getString(R.string.action_more)
+            imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_on_surface_variant))
+        }
+        val inner = horizontal(ctx).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minimumHeight = ctx.dp(48)
+            setPadding(ctx.dp(12), ctx.dp(2), ctx.dp(2), ctx.dp(2))
+            addView(title, lp(0, -2, 1f))
+            addView(copy)
+            addView(more)
+        }
+        val c = card(ctx, inner).apply {
+            radius = ctx.dp(12).toFloat()
+            layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(3), 0, ctx.dp(3)) }
+            isClickable = true
+        }
+        return VH(c, title, copy, more)
+    }
+
+    override fun onBindViewHolder(h: VH, position: Int) {
+        val row = rows[position]
+        val ctx = h.root.context
+        h.title.text = highlight(ctx, row.item.title, query)
+        h.copy.setImageResource(R.drawable.ic_content_copy)
+        h.copy.contentDescription = ctx.getString(R.string.action_copy_item, row.item.title)
+        h.copy.setOnClickListener {
+            onCopy(row)
+            h.copy.setImageResource(R.drawable.ic_check)
+            h.copy.postDelayed({ h.copy.setImageResource(R.drawable.ic_content_copy) }, 1400L)
+        }
+        h.more.setOnClickListener { onMenu(row, it) }
+        h.root.setOnClickListener { onOpen(row) }
+        // Holding a command starts dragging it (no menu: the menu is on the three dots).
+        h.root.setOnLongClickListener { onStartDrag(h); true }
     }
 }
