@@ -2,7 +2,10 @@ package com.kaushal.commandkeyboard.ui.main
 
 import android.content.Context
 import android.content.res.ColorStateList
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
@@ -214,7 +217,6 @@ class ItemAdapter(
             // The commands of a group are a small list of their own, so each one can be held and dragged
             // (reorder inside the group, or drag it out of the group to ungroup it).
             var memberHelper: ItemTouchHelper? = null
-            var floatingSetter: (Boolean) -> Unit = {}
             val memberAdapter = MemberAdapter(onOpen, onCopy, onMenu) { vh -> memberHelper?.startDrag(vh) }
             val memberList = object : RecyclerView(ctx) {
                 override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -229,7 +231,7 @@ class ItemAdapter(
                 clipToPadding = false
                 setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(8))
             }
-            memberHelper = createMemberHelper(memberList, memberAdapter) { floating -> floatingSetter(floating) }
+            memberHelper = createMemberHelper(memberList, memberAdapter) { parent.rootView as? ViewGroup }
             val col = vertical(ctx).apply {
                 addView(header)
                 addView(memberList, lp())
@@ -240,15 +242,6 @@ class ItemAdapter(
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
                     setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
                 }
-            }
-            // While a command is dragged out of its group it must float above everything (not hide behind the
-            // group box or the cards below), so clipping is switched off and the group is lifted for that time.
-            floatingSetter = { floating ->
-                memberList.clipChildren = !floating
-                col.clipChildren = !floating
-                root.clipChildren = !floating
-                root.clipToOutline = !floating
-                root.translationZ = if (floating) ctx.dp(16).toFloat() else 0f
             }
             val holder = GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, memberList, memberAdapter)
             // Holding the name band moves the whole group.
@@ -387,7 +380,43 @@ class ItemAdapter(
         h.memberAdapter.submit(grp.groupId, grp.members, query)
     }
 
-    private fun createMemberHelper(rv: RecyclerView, ma: MemberAdapter, setFloating: (Boolean) -> Unit): ItemTouchHelper {
+    private fun createMemberHelper(rv: RecyclerView, ma: MemberAdapter, hostOf: () -> ViewGroup?): ItemTouchHelper {
+        var ghost: View? = null
+        var ghostHost: ViewGroup? = null
+        // While a command is held, a picture of it (with a highlighted border) is drawn in the window's top layer,
+        // so it stays above the group box and every card below, however far it is dragged.
+        fun showGhost(src: View) {
+            val host = hostOf() ?: return
+            if (src.width <= 0 || src.height <= 0) return
+            val bmp = Bitmap.createBitmap(src.width, src.height, Bitmap.Config.ARGB_8888)
+            src.draw(Canvas(bmp))
+            val ctx = src.context
+            val g = android.widget.ImageView(ctx).apply {
+                setImageBitmap(bmp)
+                foreground = GradientDrawable().apply {
+                    cornerRadius = ctx.dp(12).toFloat()
+                    setColor(Color.TRANSPARENT)
+                    setStroke(ctx.dp(3), ContextCompat.getColor(ctx, R.color.ck_primary))
+                }
+            }
+            val sl = IntArray(2)
+            val hl = IntArray(2)
+            src.getLocationInWindow(sl)
+            host.getLocationInWindow(hl)
+            val x = sl[0] - hl[0]
+            val y = sl[1] - hl[1]
+            g.layout(x, y, x + src.width, y + src.height)
+            host.overlay.add(g)
+            ghost = g
+            ghostHost = host
+            src.alpha = 0f
+        }
+        fun hideGhost() {
+            val g = ghost
+            if (g != null) ghostHost?.overlay?.remove(g)
+            ghost = null
+            ghostHost = null
+        }
         var dragging = false
         var draggedId = -1L
         var startOrder: List<Long> = emptyList()
@@ -403,8 +432,7 @@ class ItemAdapter(
                     val rows = ma.current()
                     draggedId = rows.getOrNull(viewHolder.bindingAdapterPosition)?.item?.id ?: -1L
                     startOrder = rows.map { it.item.id }
-                    viewHolder.itemView.alpha = 0.95f
-                    setFloating(true)
+                    showGhost(viewHolder.itemView)
                     onDragState(true)
                 } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging) {
                     dragging = false
@@ -415,7 +443,7 @@ class ItemAdapter(
                     val side = outside
                     outside = 0
                     draggedId = -1L
-                    setFloating(false)
+                    hideGhost()
                     onDragState(false)
                     if (side != 0 && dragged != null) onMembersChanged(groupId, rows, dragged, side > 0)
                     else if (orderChanged) onMembersChanged(groupId, rows, null, false)
@@ -440,10 +468,12 @@ class ItemAdapter(
                     centerY > recyclerView.height + margin -> 1
                     else -> 0
                 }
+                ghost?.translationX = dX
+                ghost?.translationY = dY
                 if (side != outside) {
                     outside = side
-                    // Fades while it is outside the group: letting go there takes it out of the group.
-                    viewHolder.itemView.alpha = if (side != 0) 0.5f else 0.95f
+                    // A little see-through while outside the group: letting go there takes it out of the group.
+                    ghost?.alpha = if (side != 0) 0.65f else 1f
                 }
             }
 
