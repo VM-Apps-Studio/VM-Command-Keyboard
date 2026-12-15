@@ -1,11 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The code/content box: limited height, its own vertical scrollbar. Scrollbars come from XML on purpose
-     (turning them on from Kotlin code crashed on real phones). -->
+<!-- The code/content box: limited height. Its scrolling indicator is the draggable handle (ScrollHandleView)
+     next to it; system scrollbars are off. (Turning scrollbars on from Kotlin code crashed on real phones.) -->
 <com.google.android.material.textfield.TextInputEditText
     xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:scrollbars="vertical"
-    android:scrollbarStyle="insideInset"
-    android:fadeScrollbars="false"
+    android:scrollbars="none"
     android:overScrollMode="always" />

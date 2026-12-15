@@ -214,6 +214,7 @@ class ItemAdapter(
             // The commands of a group are a small list of their own, so each one can be held and dragged
             // (reorder inside the group, or drag it out of the group to ungroup it).
             var memberHelper: ItemTouchHelper? = null
+            var floatingSetter: (Boolean) -> Unit = {}
             val memberAdapter = MemberAdapter(onOpen, onCopy, onMenu) { vh -> memberHelper?.startDrag(vh) }
             val memberList = object : RecyclerView(ctx) {
                 override fun onMeasure(widthSpec: Int, heightSpec: Int) {
@@ -228,7 +229,7 @@ class ItemAdapter(
                 clipToPadding = false
                 setPadding(ctx.dp(8), ctx.dp(6), ctx.dp(8), ctx.dp(8))
             }
-            memberHelper = createMemberHelper(memberList, memberAdapter)
+            memberHelper = createMemberHelper(memberList, memberAdapter) { floating -> floatingSetter(floating) }
             val col = vertical(ctx).apply {
                 addView(header)
                 addView(memberList, lp())
@@ -239,6 +240,15 @@ class ItemAdapter(
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
                     setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
                 }
+            }
+            // While a command is dragged out of its group it must float above everything (not hide behind the
+            // group box or the cards below), so clipping is switched off and the group is lifted for that time.
+            floatingSetter = { floating ->
+                memberList.clipChildren = !floating
+                col.clipChildren = !floating
+                root.clipChildren = !floating
+                root.clipToOutline = !floating
+                root.translationZ = if (floating) ctx.dp(16).toFloat() else 0f
             }
             val holder = GroupHolder(root, title, badge, pinBtn, renameBtn, toggleBtn, memberList, memberAdapter)
             // Holding the name band moves the whole group.
@@ -377,7 +387,7 @@ class ItemAdapter(
         h.memberAdapter.submit(grp.groupId, grp.members, query)
     }
 
-    private fun createMemberHelper(rv: RecyclerView, ma: MemberAdapter): ItemTouchHelper {
+    private fun createMemberHelper(rv: RecyclerView, ma: MemberAdapter, setFloating: (Boolean) -> Unit): ItemTouchHelper {
         var dragging = false
         var draggedId = -1L
         var startOrder: List<Long> = emptyList()
@@ -394,6 +404,7 @@ class ItemAdapter(
                     draggedId = rows.getOrNull(viewHolder.bindingAdapterPosition)?.item?.id ?: -1L
                     startOrder = rows.map { it.item.id }
                     viewHolder.itemView.alpha = 0.95f
+                    setFloating(true)
                     onDragState(true)
                 } else if (actionState == ItemTouchHelper.ACTION_STATE_IDLE && dragging) {
                     dragging = false
@@ -404,6 +415,7 @@ class ItemAdapter(
                     val side = outside
                     outside = 0
                     draggedId = -1L
+                    setFloating(false)
                     onDragState(false)
                     if (side != 0 && dragged != null) onMembersChanged(groupId, rows, dragged, side > 0)
                     else if (orderChanged) onMembersChanged(groupId, rows, null, false)

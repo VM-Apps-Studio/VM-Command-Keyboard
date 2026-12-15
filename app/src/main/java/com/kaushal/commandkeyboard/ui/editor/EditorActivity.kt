@@ -171,7 +171,17 @@ class EditorActivity : BaseActivity() {
 
     private fun buildForm() {
         input(R.string.field_title).let { (l, e) -> titleLayout = l; titleInput = e; body.addView(l, lp().margins(this, top = 8)) }
-        input(R.string.field_content, multiLine = true, mono = true).let { (l, e) -> contentLayout = l; contentInput = e; body.addView(l, lp().margins(this, top = 8)) }
+        input(R.string.field_content, multiLine = true, mono = true).let { (l, e) ->
+            contentLayout = l; contentInput = e
+            // A draggable scroll handle next to the box: long code can be scrolled by dragging the handle,
+            // without touching the text itself.
+            val handle = com.kaushal.commandkeyboard.ui.common.ScrollHandleView(this).also { it.attach(e) }
+            val row = com.kaushal.commandkeyboard.ui.common.horizontal(this).apply {
+                addView(l, lp(0, -2, 1f))
+                addView(handle, android.widget.LinearLayout.LayoutParams(dp(40), -1))
+            }
+            body.addView(row, lp().margins(this, top = 8))
+        }
         counter = text(this, "", TextRole.SMALL).also { body.addView(it, lp().margins(this, top = 4)) }
 
         section(R.string.vars_detected)
