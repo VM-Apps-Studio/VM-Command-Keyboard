@@ -9,20 +9,57 @@
         <item name="colorOnSecondary">@color/ck_on_primary</item>
         <item name="colorSecondaryContainer">@color/ck_primary_container</item>
         <item name="colorOnSecondaryContainer">@color/ck_on_primary_container</item>
+        <item name="colorTertiary">@color/ck_primary</item>
+        <item name="colorOnTertiary">@color/ck_on_primary</item>
+        <item name="colorTertiaryContainer">@color/ck_primary_container</item>
+        <item name="colorOnTertiaryContainer">@color/ck_on_primary_container</item>
         <item name="colorSurface">@color/ck_surface</item>
         <item name="colorOnSurface">@color/ck_on_surface</item>
         <item name="colorSurfaceVariant">@color/ck_surface_variant</item>
         <item name="colorOnSurfaceVariant">@color/ck_on_surface_variant</item>
-        <item name="colorSurfaceContainer">@color/ck_surface_variant</item>
-        <item name="colorSurfaceContainerLow">@color/ck_surface</item>
-        <item name="colorSurfaceContainerHigh">@color/ck_surface_variant</item>
+        <item name="colorSurfaceContainerLowest">@color/ck_surface_container_lowest</item>
+        <item name="colorSurfaceContainerLow">@color/ck_surface_container_low</item>
+        <item name="colorSurfaceContainer">@color/ck_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/ck_surface_container_high</item>
+        <item name="colorSurfaceContainerHighest">@color/ck_surface_container_highest</item>
         <item name="colorOutline">@color/ck_outline</item>
+        <item name="colorOutlineVariant">@color/ck_outline_variant</item>
         <item name="colorError">@color/ck_error</item>
         <item name="colorOnError">@color/ck_on_error</item>
         <item name="android:colorBackground">@color/ck_background</item>
         <item name="android:windowBackground">@color/ck_background</item>
         <item name="android:statusBarColor">@color/ck_background</item>
         <item name="android:navigationBarColor">@color/ck_background</item>
+        <item name="textAppearanceTitleLarge">@style/TextAppearance.CK.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/TextAppearance.CK.TitleMedium</item>
+        <item name="textAppearanceBodyMedium">@style/TextAppearance.CK.BodyMedium</item>
+        <item name="textAppearanceLabelMedium">@style/TextAppearance.CK.LabelMedium</item>
     </style>
+
     <style name="Theme.CK.Keyboard" parent="Theme.CK" />
+
+    <!-- v2.0 Rule 8: Bilingual & Multi-Script Typography Lock (identical size/lineHeight, no font padding) -->
+    <style name="TextAppearance.CK.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
+        <item name="android:textSize">20sp</item>
+        <item name="lineHeight">26sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TextAppearance.CK.TitleMedium" parent="TextAppearance.Material3.TitleMedium">
+        <item name="android:textSize">16sp</item>
+        <item name="lineHeight">22sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TextAppearance.CK.BodyMedium" parent="TextAppearance.Material3.BodyMedium">
+        <item name="android:textSize">15sp</item>
+        <item name="lineHeight">20sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
+
+    <style name="TextAppearance.CK.LabelMedium" parent="TextAppearance.Material3.LabelMedium">
+        <item name="android:textSize">13sp</item>
+        <item name="lineHeight">18sp</item>
+        <item name="android:includeFontPadding">false</item>
+    </style>
 </resources>

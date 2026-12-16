@@ -297,4 +297,5 @@
     <string name="cat_pick_target">Move to which category?</string>
     <string name="cat_delete_all_confirm">This permanently deletes the category together with its %1$s commands. It cannot be undone.</string>
     <string name="cat_cannot_delete">This category cannot be deleted.</string>
+    <string name="sort_custom">Custom Order</string>
 </resources>

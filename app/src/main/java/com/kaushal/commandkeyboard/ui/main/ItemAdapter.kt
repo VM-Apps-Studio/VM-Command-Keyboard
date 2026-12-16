@@ -26,7 +26,7 @@ import com.kaushal.commandkeyboard.domain.ItemType
 import com.kaushal.commandkeyboard.ui.common.Labels
 import com.kaushal.commandkeyboard.ui.common.MASK
 import com.kaushal.commandkeyboard.ui.common.TextRole
-import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.softCard
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dimen
 import com.kaushal.commandkeyboard.ui.common.dp
@@ -236,9 +236,7 @@ class ItemAdapter(
                 addView(header)
                 addView(memberList, lp())
             }
-            val root = card(ctx, col).apply {
-                radius = ctx.dp(18).toFloat()
-                strokeWidth = ctx.dp(2)
+            val root = softCard(ctx, col, R.color.ck_surface_container, radiusDp = 16).apply {
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
                     setMargins(ctx.dp(12), ctx.dp(6), ctx.dp(12), ctx.dp(6))
                 }
@@ -301,8 +299,7 @@ class ItemAdapter(
             addView(copy)
             addView(more)
         }
-        val c = card(ctx, row).apply {
-            radius = ctx.dp(16).toFloat()
+        val c = softCard(ctx, row, R.color.ck_surface_container_low, radiusDp = 16).apply {
             layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
                 setMargins(ctx.dp(14), ctx.dp(5), ctx.dp(14), ctx.dp(5))
             }
@@ -327,9 +324,9 @@ class ItemAdapter(
         h.copy.setImageResource(R.drawable.ic_content_copy)
         h.copy.imageTintList = ColorStateList.valueOf(ContextCompat.getColor(ctx, R.color.ck_primary))
 
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(1)
-        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary else R.color.ck_surface_variant)
-        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface))
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else 0
+        h.root.strokeColor = ContextCompat.getColor(ctx, R.color.ck_primary)
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface_container_low))
         h.root.scaleX = if (isMergeTarget) 1.03f else 1f
         h.root.scaleY = if (isMergeTarget) 1.03f else 1f
         h.pinMark.visibility = if (row.item.isPinned) View.VISIBLE else View.GONE
@@ -351,9 +348,9 @@ class ItemAdapter(
     private fun bindGroup(h: GroupHolder, grp: DisplayEntry.Group, isMergeTarget: Boolean) {
         val ctx = h.root.context
         val isCollapsed = collapsedGroups.contains(grp.groupId)
-        h.root.strokeWidth = if (isMergeTarget) ctx.dp(4) else ctx.dp(2)
-        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget || grp.pinned) R.color.ck_primary else R.color.ck_on_surface_variant)
-        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface_variant))
+        h.root.strokeWidth = if (isMergeTarget) ctx.dp(3) else if (grp.pinned) ctx.dp(1) else 0
+        h.root.strokeColor = ContextCompat.getColor(ctx, if (isMergeTarget || grp.pinned) R.color.ck_primary else R.color.ck_outline_variant)
+        h.root.setCardBackgroundColor(ContextCompat.getColor(ctx, if (isMergeTarget) R.color.ck_primary_container else R.color.ck_surface_container))
         h.root.scaleX = if (isMergeTarget) 1.03f else 1f
         h.root.scaleY = if (isMergeTarget) 1.03f else 1f
 

@@ -3,27 +3,45 @@ package com.kaushal.commandkeyboard.ui.common
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
 import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.text.InputType
 import android.text.SpannableString
 import android.text.Spanned
+import android.text.TextUtils
 import android.text.style.BackgroundColorSpan
 import android.text.style.ForegroundColorSpan
 import android.util.TypedValue
 import android.view.Gravity
+import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.inputmethod.InputMethodManager
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.PopupWindow
 import android.widget.TextView
 import androidx.annotation.AttrRes
 import androidx.annotation.ColorRes
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.core.content.ContextCompat
+import androidx.core.widget.TextViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
+import com.google.android.material.chip.Chip
+import com.google.android.material.textfield.TextInputEditText
+import com.google.android.material.textfield.TextInputLayout
 import com.kaushal.commandkeyboard.R
 import com.kaushal.commandkeyboard.search.SearchRanker
 import java.text.NumberFormat
 import java.util.Locale
+import kotlin.math.roundToInt
 
 /** Small helpers so screens are built from the same tokens (no duplicated styling logic). */
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
@@ -58,8 +76,21 @@ fun LinearLayout.LayoutParams.margins(ctx: Context, top: Int = 0, bottom: Int = 
 
 enum class TextRole { TITLE, BODY, SMALL, HEADER, MONO }
 
+/** v2.0 Rule 8: Bounded AutoFitText (86%–100% scale floor) + includeFontPadding=false for bilingual parity. */
+fun applyBoundedAutoFit(tv: TextView, baseSp: Float) {
+    tv.includeFontPadding = false
+    tv.maxLines = 1
+    tv.ellipsize = TextUtils.TruncateAt.END
+    val maxSp = baseSp.roundToInt().coerceAtLeast(10)
+    val minSp = (baseSp * 0.86f).roundToInt().coerceAtLeast(9).coerceAtMost(maxSp)
+    TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(
+        tv, minSp, maxSp, 1, TypedValue.COMPLEX_UNIT_SP
+    )
+}
+
 fun text(ctx: Context, value: CharSequence = "", role: TextRole = TextRole.BODY): TextView = TextView(ctx).apply {
     text = value
+    includeFontPadding = false
     setTextColor(ctx.color(if (role == TextRole.SMALL) R.color.ck_on_surface_variant else R.color.ck_on_surface))
     when (role) {
         TextRole.TITLE -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title)); setTypeface(typeface, Typeface.BOLD) }
@@ -82,12 +113,16 @@ fun button(ctx: Context, @StringRes label: Int, style: ButtonStyle = ButtonStyle
         text = ctx.getString(label)
         minHeight = ctx.dimen(R.dimen.touch_min)
         isAllCaps = false
+        includeFontPadding = false
+        maxLines = 1
+        ellipsize = TextUtils.TruncateAt.END
         setOnClickListener(onClick)
     }
 }
 
 enum class ButtonStyle { FILLED, OUTLINED, TEXT }
 
+/** Legacy bordered card kept for drag/merge compatibility; prefer [softCard] for v2.0 surfaces. */
 fun card(ctx: Context, content: View): MaterialCardView = MaterialCardView(ctx).apply {
     radius = ctx.resources.getDimension(R.dimen.radius_card)
     cardElevation = 0f
@@ -95,6 +130,310 @@ fun card(ctx: Context, content: View): MaterialCardView = MaterialCardView(ctx).
     strokeColor = ctx.color(R.color.ck_outline)
     setCardBackgroundColor(ctx.color(R.color.ck_surface))
     addView(content)
+}
+
+/** v2.0 Rule 1: Surface contrast over borders (zero stroke, tonal container). */
+fun softCard(
+    ctx: Context,
+    content: View,
+    @ColorRes bgColorRes: Int = R.color.ck_surface_container_low,
+    radiusDp: Int = 14
+): MaterialCardView = MaterialCardView(ctx).apply {
+    radius = ctx.dp(radiusDp).toFloat()
+    cardElevation = 0f
+    strokeWidth = 0
+    setCardBackgroundColor(ctx.color(bgColorRes))
+    addView(content)
+}
+
+/** v2.0 Rule 6: Soft tonal borderless Chip styling (no outline stroke). */
+fun styleTonalChip(chip: Chip, ctx: Context) {
+    chip.chipStrokeWidth = 0f
+    chip.includeFontPadding = false
+    chip.chipBackgroundColor = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(ctx.color(R.color.ck_primary_container), ctx.color(R.color.ck_surface_container_high))
+    )
+    chip.setTextColor(
+        ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(ctx.color(R.color.ck_on_primary_container), ctx.color(R.color.ck_on_surface))
+        )
+    )
+}
+
+/** v2.0 Rule 3: Soft-filled borderless input / search bar with inline icon & clear button. */
+@android.annotation.SuppressLint("ClickableViewAccessibility")
+fun softInput(
+    ctx: Context,
+    @StringRes hintRes: Int = 0,
+    hintText: CharSequence? = null,
+    multiLine: Boolean = false,
+    mono: Boolean = false,
+    clearable: Boolean = false,
+    @DrawableRes startIconRes: Int = 0,
+    compact: Boolean = false
+): Pair<TextInputLayout, TextInputEditText> {
+    val til = TextInputLayout(ctx).apply {
+        boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_FILLED
+        boxBackgroundColor = ctx.color(R.color.ck_surface_container_high)
+        boxStrokeWidth = 0
+        boxStrokeWidthFocused = 0
+        val r = ctx.dp(14).toFloat()
+        setBoxCornerRadii(r, r, r, r)
+        if (hintRes != 0) hint = ctx.getString(hintRes) else if (hintText != null) hint = hintText
+        if (startIconRes != 0) setStartIconDrawable(startIconRes)
+        if (clearable) {
+            endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
+            setEndIconContentDescription(R.string.action_clear_search)
+        }
+    }
+    val et = (if (mono) LayoutInflater.from(til.context).inflate(R.layout.field_code, null) as TextInputEditText
+    else TextInputEditText(til.context)).apply {
+        id = View.generateViewId()
+        includeFontPadding = false
+        backgroundTintList = ColorStateList.valueOf(Color.TRANSPARENT)
+        if (compact) {
+            maxLines = 1
+            isSingleLine = true
+            textSize = 15f
+            minHeight = ctx.dp(44)
+            minimumHeight = ctx.dp(44)
+            setPadding(paddingLeft, ctx.dp(10), paddingRight, ctx.dp(10))
+        } else if (multiLine) {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            isSingleLine = false
+            minLines = if (mono) 6 else 2
+            maxLines = if (mono) 10 else 4
+            gravity = Gravity.TOP or Gravity.START
+            setOnTouchListener { v, event ->
+                val tv = v as? TextView
+                if (tv != null && (tv.canScrollVertically(1) || tv.canScrollVertically(-1))) {
+                    v.parent?.requestDisallowInterceptTouchEvent(true)
+                    val action = event.action and MotionEvent.ACTION_MASK
+                    if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                        v.parent?.requestDisallowInterceptTouchEvent(false)
+                    }
+                }
+                false
+            }
+        } else {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
+            isSingleLine = true
+        }
+        if (mono) {
+            typeface = MONO
+            textSize = 13.5f
+        }
+    }
+    til.addView(et)
+    return til to et
+}
+
+/** v2.0 Rule 3: Auto-focus input and select base name (excluding file extension if present). */
+fun focusAndSelectBaseName(et: EditText) {
+    et.requestFocus()
+    val txt = et.text?.toString().orEmpty()
+    if (txt.isNotEmpty()) {
+        val dot = txt.lastIndexOf('.')
+        val end = if (dot > 0) dot else txt.length
+        et.setSelection(0, end)
+    }
+    et.post {
+        val imm = et.context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showSoftInput(et, InputMethodManager.SHOW_IMPLICIT)
+    }
+}
+
+/** v2.0 Rule 6 & 8: Soft borderless Pill Segmented Control with bounded auto-fit (86%-100%). */
+fun segmentedControl(
+    ctx: Context,
+    options: List<Pair<Int, Boolean>>,
+    heightDp: Int = 36,
+    onPick: (Int) -> Unit
+): LinearLayout {
+    val track = LinearLayout(ctx).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        val pad = ctx.dp(3)
+        setPadding(pad, pad, pad, pad)
+        background = GradientDrawable().apply {
+            setColor(ctx.color(R.color.ck_surface_container_high))
+            cornerRadius = ctx.dp(heightDp / 2 + 4).toFloat()
+        }
+    }
+    var selected = options.indexOfFirst { it.second }.coerceAtLeast(0)
+    val pills = mutableListOf<TextView>()
+
+    fun renderSelection() {
+        pills.forEachIndexed { idx, tv ->
+            val active = idx == selected
+            tv.setTextColor(ctx.color(if (active) R.color.ck_on_primary_container else R.color.ck_on_surface_variant))
+            tv.setTypeface(Typeface.DEFAULT, if (active) Typeface.BOLD else Typeface.NORMAL)
+            tv.background = GradientDrawable().apply {
+                setColor(if (active) ctx.color(R.color.ck_primary_container) else Color.TRANSPARENT)
+                cornerRadius = ctx.dp(heightDp / 2).toFloat()
+            }
+        }
+    }
+
+    options.forEachIndexed { idx, (labelRes, _) ->
+        val tv = TextView(ctx).apply {
+            setText(labelRes)
+            textSize = 13f
+            gravity = Gravity.CENTER
+            applyBoundedAutoFit(this, 13f)
+            setPadding(ctx.dp(6), 0, ctx.dp(6), 0)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener {
+                if (selected != idx) {
+                    selected = idx
+                    renderSelection()
+                }
+                onPick(idx)
+            }
+        }
+        pills.add(tv)
+        track.addView(tv, LinearLayout.LayoutParams(0, ctx.dp(heightDp), 1f))
+    }
+    renderSelection()
+    return track
+}
+
+data class TonalMenuItem(
+    val id: Int,
+    val label: CharSequence,
+    @DrawableRes val iconRes: Int = 0,
+    val destructive: Boolean = false
+)
+
+/** v2.0 Rule 6: 20dp rounded TonalDropdownMenu with tinted icon badges replacing raw PopupMenu. */
+fun showTonalMenu(
+    ctx: Context,
+    anchor: View,
+    items: List<TonalMenuItem>,
+    onPick: (Int) -> Unit
+) {
+    val container = vertical(ctx).apply {
+        setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
+        background = GradientDrawable().apply {
+            setColor(ctx.color(R.color.ck_surface_container_high))
+            cornerRadius = ctx.dp(20).toFloat()
+        }
+        elevation = ctx.dp(6).toFloat()
+    }
+    val popup = PopupWindow(container, ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+        elevation = ctx.dp(8).toFloat()
+        isOutsideTouchable = true
+    }
+    val ripple = TypedValue().also { ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId
+
+    items.forEach { item ->
+        val row = horizontal(ctx).apply {
+            minimumWidth = ctx.dp(188)
+            minimumHeight = ctx.dp(42)
+            setPadding(ctx.dp(10), ctx.dp(6), ctx.dp(14), ctx.dp(6))
+            setBackgroundResource(ripple)
+            isClickable = true
+            isFocusable = true
+        }
+        if (item.iconRes != 0) {
+            val badge = FrameLayout(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(ctx.color(if (item.destructive) R.color.ck_error else R.color.ck_primary_container))
+                    alpha = if (item.destructive) 36 else 255
+                }
+            }
+            val iv = ImageView(ctx).apply {
+                setImageResource(item.iconRes)
+                imageTintList = ColorStateList.valueOf(
+                    ctx.color(if (item.destructive) R.color.ck_error else R.color.ck_on_primary_container)
+                )
+            }
+            badge.addView(iv, FrameLayout.LayoutParams(ctx.dp(16), ctx.dp(16), Gravity.CENTER))
+            row.addView(badge, LinearLayout.LayoutParams(ctx.dp(28), ctx.dp(28)).apply { marginEnd = ctx.dp(10) })
+        }
+        val tv = text(ctx, item.label, TextRole.BODY).apply {
+            textSize = 14f
+            setTextColor(ctx.color(if (item.destructive) R.color.ck_error else R.color.ck_on_surface))
+        }
+        row.addView(tv, lp(-2, -2))
+        row.setOnClickListener {
+            popup.dismiss()
+            onPick(item.id)
+        }
+        container.addView(row, lp())
+    }
+    popup.showAsDropDown(anchor, 0, ctx.dp(4))
+}
+
+/** v2.0 Rule 6: Tonal selection card with check circle replacing raw CheckBox. */
+fun tonalCheckRow(
+    ctx: Context,
+    @StringRes labelRes: Int,
+    initialChecked: Boolean,
+    onChanged: (Boolean) -> Unit
+): LinearLayout = tonalCheckRow(ctx, ctx.getString(labelRes), initialChecked, onChanged)
+
+fun tonalCheckRow(
+    ctx: Context,
+    labelText: CharSequence,
+    initialChecked: Boolean,
+    onChanged: (Boolean) -> Unit
+): LinearLayout {
+    var checked = initialChecked
+    val row = horizontal(ctx).apply {
+        minimumHeight = ctx.dp(46)
+        setPadding(ctx.dp(12), ctx.dp(8), ctx.dp(12), ctx.dp(8))
+        isClickable = true
+        isFocusable = true
+    }
+    val circle = FrameLayout(ctx)
+    val icon = ImageView(ctx).apply {
+        setImageResource(R.drawable.ic_check)
+        imageTintList = ColorStateList.valueOf(ctx.color(R.color.ck_on_primary))
+    }
+    circle.addView(icon, FrameLayout.LayoutParams(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
+    val label = text(ctx, labelText, TextRole.BODY).apply { textSize = 14f }
+
+    fun render() {
+        row.background = GradientDrawable().apply {
+            setColor(ctx.color(if (checked) R.color.ck_primary_container else R.color.ck_surface_container_high))
+            cornerRadius = ctx.dp(12).toFloat()
+        }
+        circle.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            if (checked) {
+                setColor(ctx.color(R.color.ck_primary))
+            } else {
+                setColor(Color.TRANSPARENT)
+                setStroke(ctx.dp(2), ctx.color(R.color.ck_outline))
+            }
+        }
+        icon.visibility = if (checked) View.VISIBLE else View.INVISIBLE
+        label.setTextColor(ctx.color(if (checked) R.color.ck_on_primary_container else R.color.ck_on_surface))
+    }
+
+    row.addView(circle, LinearLayout.LayoutParams(ctx.dp(22), ctx.dp(22)).apply { marginEnd = ctx.dp(10) })
+    row.addView(label, lp(0, -2, 1f))
+    render()
+    row.setOnClickListener {
+        checked = !checked
+        render()
+        onChanged(checked)
+    }
+    return row
+}
+
+/** v2.0 Rule 2: Grouped Settings container under section headers. */
+fun settingsGroup(ctx: Context, build: LinearLayout.() -> Unit): MaterialCardView {
+    val inner = vertical(ctx).apply {
+        setPadding(ctx.dp(14), ctx.dp(10), ctx.dp(14), ctx.dp(10))
+        build()
+    }
+    return softCard(ctx, inner, R.color.ck_surface_container_low, radiusDp = 16)
 }
 
 fun highlight(ctx: Context, value: String, query: String): CharSequence {

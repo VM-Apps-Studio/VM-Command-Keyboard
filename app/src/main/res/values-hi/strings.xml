@@ -297,4 +297,5 @@
     <string name="cat_pick_target">किस कैटेगरी में भेजें?</string>
     <string name="cat_delete_all_confirm">यह कैटेगरी को उसकी %1$s कमांड के साथ हमेशा के लिए डिलीट कर देगा। इसे वापस नहीं लाया जा सकता।</string>
     <string name="cat_cannot_delete">यह कैटेगरी डिलीट नहीं की जा सकती।</string>
+    <string name="sort_custom">कस्टम क्रम</string>
 </resources>

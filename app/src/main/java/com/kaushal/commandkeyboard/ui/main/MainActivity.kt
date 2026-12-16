@@ -10,7 +10,6 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.Menu
 import android.view.View
-import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
@@ -18,7 +17,6 @@ import android.widget.ProgressBar
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.viewModels
-import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -26,15 +24,12 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.bottomnavigation.BottomNavigationView
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.floatingactionbutton.FloatingActionButton
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
-import com.google.android.material.textfield.TextInputLayout
 import com.kaushal.commandkeyboard.R
 import com.kaushal.commandkeyboard.ckApp
 import com.kaushal.commandkeyboard.data.db.CategoryEntity
@@ -51,7 +46,13 @@ import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.ItemActions
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
-import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.TonalMenuItem
+import com.kaushal.commandkeyboard.ui.common.focusAndSelectBaseName
+import com.kaushal.commandkeyboard.ui.common.segmentedControl
+import com.kaushal.commandkeyboard.ui.common.showTonalMenu
+import com.kaushal.commandkeyboard.ui.common.softCard
+import com.kaushal.commandkeyboard.ui.common.softInput
+import com.kaushal.commandkeyboard.ui.common.styleTonalChip
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.formatCount
@@ -82,11 +83,10 @@ class MainActivity : BaseActivity() {
     private lateinit var nav: BottomNavigationView
     private lateinit var fab: FloatingActionButton
     private lateinit var search: TextInputEditText
-    private lateinit var segment: MaterialButtonToggleGroup
+    private lateinit var segment: LinearLayout
     private lateinit var filterRow: LinearLayout
-    private var syncingFilter = false
     private lateinit var categoryGroup: ChipGroup
-    private lateinit var sortButton: MaterialButton
+    private lateinit var sortButton: android.widget.ImageButton
     private lateinit var countText: TextView
     private lateinit var list: RecyclerView
     private lateinit var stateBox: LinearLayout
@@ -123,6 +123,7 @@ class MainActivity : BaseActivity() {
             addView(categoriesScroll, FrameLayout.LayoutParams(-1, -1))
         }
         nav = BottomNavigationView(this).apply {
+            setBackgroundColor(color(R.color.ck_surface_container_low))
             menu.add(0, TAB_HOME, 0, R.string.tab_home).setIcon(R.drawable.ic_home)
             menu.add(0, TAB_LIBRARY, 1, R.string.tab_library).setIcon(R.drawable.ic_list)
             menu.add(0, TAB_CATEGORIES, 2, R.string.screen_categories).setIcon(R.drawable.ic_category)
@@ -220,55 +221,46 @@ class MainActivity : BaseActivity() {
 
     private fun buildLibraryPane(): LinearLayout {
         val pane = vertical(this)
-        val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedDenseStyle).apply {
-            hint = getString(R.string.search_hint)
-            setStartIconDrawable(R.drawable.ic_search)
-            endIconMode = TextInputLayout.END_ICON_CLEAR_TEXT
-            setEndIconContentDescription(R.string.action_clear_search)
-        }
-        search = TextInputEditText(til.context).apply {
-            maxLines = 1; isSingleLine = true
-            textSize = 15f; minHeight = dp(44); minimumHeight = dp(44)
-            setPadding(paddingLeft, dp(10), paddingRight, dp(10))
+        val (til, searchEt) = softInput(
+            this,
+            hintRes = R.string.search_hint,
+            clearable = true,
+            startIconRes = R.drawable.ic_search,
+            compact = true
+        )
+        search = searchEt.apply {
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
                 override fun afterTextChanged(s: Editable?) { vm.query.value = s?.toString() ?: "" }
             })
         }
-        til.addView(search)
         pane.addView(til, lp().margins(this, top = 2, start = 16, end = 16))
 
-        segment = MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = false }
-        listOf(ListFilter.ALL to R.string.filter_all, ListFilter.FAVORITES to R.string.filter_favorites, ListFilter.RECENT to R.string.filter_recent).forEach { (f, label) ->
-            segment.addView(MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-                id = View.generateViewId(); tag = f; setText(label); isCheckable = true
-                insetTop = 0; insetBottom = 0; minHeight = dp(38); minimumHeight = dp(38)
-                setPadding(dp(4), 0, dp(4), 0); minWidth = 0; minimumWidth = 0
-                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
-            }, LinearLayout.LayoutParams(0, dp(38), 1f))
-        }
-        segment.addOnButtonCheckedListener { g, id, checked ->
-            if (syncingFilter) return@addOnButtonCheckedListener
-            val f = g.findViewById<View>(id).tag as ListFilter
-            if (checked) vm.filter.value = f
-            else if (g.checkedButtonId == View.NO_ID && vm.filter.value == f) { syncingFilter = true; g.check(id); syncingFilter = false }
-        }
-        sortButton = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
-            setIconResource(R.drawable.ic_sort)
-            iconSize = dp(18)
-            iconPadding = 0
-            iconGravity = MaterialButton.ICON_GRAVITY_TEXT_START
-            insetTop = 0; insetBottom = 0
-            minHeight = dp(38); minimumHeight = dp(38)
-            minWidth = dp(38); minimumWidth = dp(38)
-            setPadding(0, 0, 0, 0)
+        val filters = listOf(ListFilter.ALL, ListFilter.FAVORITES, ListFilter.RECENT)
+        segment = segmentedControl(
+            this,
+            listOf(
+                R.string.filter_all to (vm.filter.value == ListFilter.ALL),
+                R.string.filter_favorites to (vm.filter.value == ListFilter.FAVORITES),
+                R.string.filter_recent to (vm.filter.value == ListFilter.RECENT)
+            ),
+            heightDp = 34
+        ) { idx -> vm.filter.value = filters[idx] }
+        sortButton = android.widget.ImageButton(this).apply {
+            setImageResource(R.drawable.ic_sort)
+            imageTintList = android.content.res.ColorStateList.valueOf(color(R.color.ck_on_surface_variant))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(color(R.color.ck_surface_container_high))
+                cornerRadius = dp(12).toFloat()
+            }
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { showSortMenu(it) }
         }
         filterRow = horizontal(this).apply {
             gravity = Gravity.CENTER_VERTICAL
             addView(segment, lp(0, -2, 1f))
-            addView(sortButton, lp(dp(38), dp(38)).margins(this@MainActivity, start = 8))
+            addView(sortButton, lp(dp(40), dp(40)).margins(this@MainActivity, start = 8))
         }
         pane.addView(filterRow, lp().margins(this, top = 6, start = 16, end = 16))
 
@@ -600,13 +592,9 @@ class MainActivity : BaseActivity() {
     }
 
     private fun askGroupRename(groupId: String, currentTitle: String) {
-        val et = EditText(this).apply {
-            setText(currentTitle)
-            setSelection(text.length)
-            isSingleLine = true
-            hint = getString(R.string.hint_group_name)
-        }
-        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
+        val (til, et) = softInput(this, hintRes = R.string.hint_group_name, compact = true)
+        et.setText(currentTitle)
+        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(til, lp()) }
         MaterialAlertDialogBuilder(this)
             .setTitle(getString(R.string.hint_group_name))
             .setView(box)
@@ -614,55 +602,69 @@ class MainActivity : BaseActivity() {
             .setPositiveButton(R.string.action_save) { _, _ ->
                 lifecycleScope.launch { ckApp.library.renameGroup(groupId, et.text.toString()) }
             }.show()
+        focusAndSelectBaseName(et)
     }
 
     private fun showSortMenu(anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add(0, 0, 0, "Custom Order")
-            menu.add(0, 1, 1, getString(R.string.sort_title_az))
-            setOnMenuItemClickListener {
-                vm.sort.value = if (it.itemId == 0) SortOrder.CUSTOM else SortOrder.TITLE_AZ
-                true
-            }
-        }.show()
+        showTonalMenu(
+            this,
+            anchor,
+            listOf(
+                TonalMenuItem(0, getString(R.string.sort_custom), R.drawable.ic_sort),
+                TonalMenuItem(1, getString(R.string.sort_title_az), R.drawable.ic_sort)
+            )
+        ) { id ->
+            vm.sort.value = if (id == 0) SortOrder.CUSTOM else SortOrder.TITLE_AZ
+        }
     }
 
     private fun showRowMenu(row: ItemRow, anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add(0, 1, 0, if (row.item.isFavorite) R.string.action_unfavorite else R.string.action_favorite)
-            if (row.item.groupId.isBlank()) menu.add(0, 7, 1, if (row.item.isPinned) R.string.action_unpin else R.string.action_pin)
-            else menu.add(0, 6, 1, R.string.action_ungroup)
-            menu.add(0, 2, 2, R.string.action_duplicate)
-            menu.add(0, 3, 3, R.string.action_copy_content)
-            menu.add(0, 8, 2, R.string.action_change_category)
-            menu.add(0, 4, 4, R.string.action_preview)
-            menu.add(0, 5, 5, R.string.action_delete)
-            setOnMenuItemClickListener {
-                when (it.itemId) {
-                    1 -> actions.toggleFavorite(row.item)
-                    2 -> actions.duplicate(row.item)
-                    3 -> actions.copy(row.item)
-                    4 -> startActivity(Intent(this@MainActivity, PreviewActivity::class.java).putExtra(PreviewActivity.EXTRA_ID, row.item.id))
-                    5 -> actions.delete(row.item)
-                    6 -> confirmOrUngroup(row)
-                    8 -> askChangeCategory(row)
-                    7 -> lifecycleScope.launch { ckApp.library.setItemPinned(row.item.id, !row.item.isPinned) }
-                }
-                true
+        val items = buildList {
+            add(TonalMenuItem(1, getString(if (row.item.isFavorite) R.string.action_unfavorite else R.string.action_favorite), R.drawable.ic_star))
+            if (row.item.groupId.isBlank()) {
+                add(TonalMenuItem(7, getString(if (row.item.isPinned) R.string.action_unpin else R.string.action_pin), R.drawable.ic_pin))
+            } else {
+                add(TonalMenuItem(6, getString(R.string.action_ungroup), R.drawable.ic_close))
             }
-        }.show()
+            add(TonalMenuItem(8, getString(R.string.action_change_category), R.drawable.ic_category))
+            add(TonalMenuItem(2, getString(R.string.action_duplicate), R.drawable.ic_add))
+            add(TonalMenuItem(3, getString(R.string.action_copy_content), R.drawable.ic_content_copy))
+            add(TonalMenuItem(4, getString(R.string.action_preview), R.drawable.ic_visibility))
+            add(TonalMenuItem(5, getString(R.string.action_delete), R.drawable.ic_delete, destructive = true))
+        }
+        showTonalMenu(this, anchor, items) { id ->
+            when (id) {
+                1 -> actions.toggleFavorite(row.item)
+                2 -> actions.duplicate(row.item)
+                3 -> actions.copy(row.item)
+                4 -> startActivity(Intent(this@MainActivity, PreviewActivity::class.java).putExtra(PreviewActivity.EXTRA_ID, row.item.id))
+                5 -> actions.delete(row.item)
+                6 -> confirmOrUngroup(row)
+                8 -> askChangeCategory(row)
+                7 -> lifecycleScope.launch { ckApp.library.setItemPinned(row.item.id, !row.item.isPinned) }
+            }
+        }
     }
 
     private fun render(v: LibraryView) {
         sortButton.contentDescription = "Sort"
         sortButton.isEnabled = vm.filter.value != ListFilter.RECENT && v.query.isBlank()
         sortButton.alpha = if (sortButton.isEnabled) 1f else 0.45f
-        syncingFilter = true
-        for (i in 0 until segment.childCount) (segment.getChildAt(i) as MaterialButton).let { b ->
-            val want = b.tag == vm.filter.value
-            if (b.isChecked != want) { if (want) segment.check(b.id) else segment.uncheck(b.id) }
+        val activeIdx = when (vm.filter.value) {
+            ListFilter.ALL -> 0
+            ListFilter.FAVORITES -> 1
+            ListFilter.RECENT -> 2
         }
-        syncingFilter = false
+        for (i in 0 until segment.childCount) {
+            val tv = segment.getChildAt(i) as TextView
+            val active = i == activeIdx
+            tv.setTextColor(color(if (active) R.color.ck_on_primary_container else R.color.ck_on_surface_variant))
+            tv.setTypeface(android.graphics.Typeface.DEFAULT, if (active) android.graphics.Typeface.BOLD else android.graphics.Typeface.NORMAL)
+            tv.background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(if (active) color(R.color.ck_primary_container) else android.graphics.Color.TRANSPARENT)
+                cornerRadius = dp(17).toFloat()
+            }
+        }
         when (val s = v.state) {
             LoadState.Loading -> showState(loading = true, message = R.string.state_loading)
             is LoadState.Error -> showState(message = R.string.state_error)
@@ -699,13 +701,13 @@ class MainActivity : BaseActivity() {
         lastCategoriesKey = key
         categoryGroup.removeAllViews()
         categoryGroup.addView(Chip(this).apply {
-            id = View.generateViewId(); setText(R.string.filter_all_categories); isCheckable = true
+            id = View.generateViewId(); setText(R.string.filter_all_categories); isCheckable = true; styleTonalChip(this, this@MainActivity)
             isChecked = vm.categoryId.value == null
             setOnClickListener { vm.categoryId.value = null; lastCategoriesKey = "" }
         })
         lib.categories.forEach { c ->
             categoryGroup.addView(Chip(this).apply {
-                id = View.generateViewId(); isCheckable = true
+                id = View.generateViewId(); isCheckable = true; styleTonalChip(this, this@MainActivity)
                 text = if (c.isActive) c.name else getString(R.string.category_with_inactive, c.name)
                 isChecked = vm.categoryId.value == c.id
                 setOnClickListener { vm.categoryId.value = c.id; lastCategoriesKey = "" }
@@ -788,7 +790,7 @@ class MainActivity : BaseActivity() {
                     addView(info, lp(0, -2, 1f))
                     addView(more)
                 }
-                val cView = card(this@MainActivity, row).apply {
+                val cView = softCard(this@MainActivity, row).apply {
                     layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, dp(6)) }
                     isClickable = true
                 }
@@ -800,27 +802,29 @@ class MainActivity : BaseActivity() {
                 val status = getString(if (c.isActive) R.string.category_active else R.string.category_inactive_badge)
                 h.sub.text = getString(R.string.count_items, formatCount(lib.countIn(c.id))) + " · " + status
                 val fresh = c.id == highlightCategoryId
-                h.root.strokeWidth = if (fresh) dp(4) else dp(1)
-                h.root.strokeColor = color(if (fresh) R.color.ck_primary else R.color.ck_surface_variant)
-                h.root.setCardBackgroundColor(color(if (fresh) R.color.ck_primary_container else R.color.ck_surface))
+                h.root.strokeWidth = if (fresh) dp(3) else 0
+                h.root.strokeColor = color(R.color.ck_primary)
+                h.root.setCardBackgroundColor(color(if (fresh) R.color.ck_primary_container else R.color.ck_surface_container_low))
                 val open = {
                     vm.filter.value = ListFilter.ALL; vm.categoryId.value = c.id; lastCategoriesKey = ""; showTab(TAB_LIBRARY)
                 }
                 h.root.setOnClickListener { open() }
                 h.more.setOnClickListener { anchor ->
-                    PopupMenu(this@MainActivity, anchor).apply {
-                        menu.add(0, 1, 0, R.string.action_open)
-                        menu.add(0, 2, 1, R.string.action_rename)
-                        menu.add(0, 3, 2, if (c.isActive) R.string.action_deactivate else R.string.action_activate)
-                        setOnMenuItemClickListener {
-                            when (it.itemId) {
-                                1 -> open()
-                                2 -> askCategoryName(c)
-                                3 -> lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) }
-                            }
-                            true
+                    showTonalMenu(
+                        this@MainActivity,
+                        anchor,
+                        listOf(
+                            TonalMenuItem(1, getString(R.string.action_open), R.drawable.ic_arrow_back),
+                            TonalMenuItem(2, getString(R.string.action_rename), R.drawable.ic_edit),
+                            TonalMenuItem(3, getString(if (c.isActive) R.string.action_deactivate else R.string.action_activate), R.drawable.ic_visibility)
+                        )
+                    ) { id ->
+                        when (id) {
+                            1 -> open()
+                            2 -> askCategoryName(c)
+                            3 -> lifecycleScope.launch { ckApp.library.setCategoryActive(c.id, !c.isActive) }
                         }
-                    }.show()
+                    }
                 }
             }
         }
@@ -882,8 +886,9 @@ class MainActivity : BaseActivity() {
     ) : RecyclerView.ViewHolder(root)
 
     private fun askCategoryName(existing: CategoryEntity?) {
-        val et = EditText(this).apply { setText(existing?.name ?: ""); isSingleLine = true; hint = getString(R.string.field_category_name) }
-        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
+        val (til, et) = softInput(this, hintRes = R.string.field_category_name, compact = true)
+        et.setText(existing?.name ?: "")
+        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(til, lp()) }
         MaterialAlertDialogBuilder(this)
             .setTitle(if (existing == null) R.string.action_add_category else R.string.action_rename)
             .setView(box)
@@ -900,6 +905,7 @@ class MainActivity : BaseActivity() {
                     }
                 }
             }.show()
+        focusAndSelectBaseName(et)
     }
 
     private fun infoCard(title: Int, body: Int, action: Int, secondary: Int? = null, onSecondary: (() -> Unit)? = null, onAction: () -> Unit): View {
@@ -911,7 +917,7 @@ class MainActivity : BaseActivity() {
             if (secondary != null && onSecondary != null) buttons.addView(button(this@MainActivity, secondary, ButtonStyle.TEXT) { onSecondary() })
             addView(buttons, lp().margins(this@MainActivity, top = 8))
         }
-        return card(this, col).apply { layoutParams = lp().margins(this@MainActivity, top = 8, bottom = 8) }
+        return softCard(this, col).apply { layoutParams = lp().margins(this@MainActivity, top = 8, bottom = 8) }
     }
 
     private fun openEditor(id: Long?, prefillTitle: String? = null) {

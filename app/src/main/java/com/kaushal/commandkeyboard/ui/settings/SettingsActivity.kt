@@ -2,11 +2,9 @@ package com.kaushal.commandkeyboard.ui.settings
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.lifecycle.lifecycleScope
-import com.google.android.material.button.MaterialButtonToggleGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
@@ -24,8 +22,12 @@ import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.focusAndSelectBaseName
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
+import com.kaushal.commandkeyboard.ui.common.segmentedControl
+import com.kaushal.commandkeyboard.ui.common.settingsGroup
+import com.kaushal.commandkeyboard.ui.common.softInput
 import com.kaushal.commandkeyboard.ui.common.text
 import com.kaushal.commandkeyboard.ui.common.vertical
 import com.kaushal.commandkeyboard.ui.importexport.ImportExportActivity
@@ -50,74 +52,86 @@ class SettingsActivity : BaseActivity() {
         build()
     }
 
-    private fun header(res: Int) = body.addView(text(this, res, TextRole.TITLE), lp().margins(this, top = 24, bottom = 8))
+    private fun header(res: Int) = body.addView(text(this, res, TextRole.TITLE), lp().margins(this, top = 20, bottom = 8, start = 4))
 
-    private fun toggle(options: List<Pair<Int, Boolean>>, onPick: (Int) -> Unit): MaterialButtonToggleGroup {
-        val g = MaterialButtonToggleGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
-        val ids = options.mapIndexed { i, (label, checked) ->
-            val b = button(this, label, ButtonStyle.OUTLINED) {}.apply { id = android.view.View.generateViewId() }
-            g.addView(b, LinearLayout.LayoutParams(0, -2, 1f))
-            if (checked) g.check(b.id)
-            b.id to i
-        }.toMap()
-        g.addOnButtonCheckedListener { _, id, checked -> if (checked) ids[id]?.let(onPick) }
-        body.addView(g, lp())
-        return g
-    }
-
-    private fun switch(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
-        body.addView(MaterialSwitch(this).apply {
-            setText(label); isChecked = value; minHeight = dp(48)
+    private fun LinearLayout.addSwitch(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
+        addView(MaterialSwitch(this@SettingsActivity).apply {
+            setText(label); isChecked = value; minHeight = dp(48); includeFontPadding = false
             setOnCheckedChangeListener { _, c -> onChange(c) }
         }, lp())
     }
 
     private fun build() {
         header(R.string.set_language)
-        toggle(listOf(R.string.lang_hindi to (s.language == SettingsRepository.LANG_HI), R.string.lang_english to (s.language == SettingsRepository.LANG_EN))) { i ->
-            val lang = if (i == 0) SettingsRepository.LANG_HI else SettingsRepository.LANG_EN
-            if (lang != s.language) { s.language = lang; AppearanceManager.applyLanguage(lang) }
-        }
+        body.addView(settingsGroup(this) {
+            addView(segmentedControl(
+                this@SettingsActivity,
+                listOf(R.string.lang_hindi to (s.language == SettingsRepository.LANG_HI), R.string.lang_english to (s.language == SettingsRepository.LANG_EN))
+            ) { i ->
+                val lang = if (i == 0) SettingsRepository.LANG_HI else SettingsRepository.LANG_EN
+                if (lang != s.language) { s.language = lang; AppearanceManager.applyLanguage(lang) }
+            }, lp())
+        }, lp())
 
         header(R.string.set_theme)
         val t = s.theme
-        toggle(listOf(R.string.theme_system to (t == ThemeMode.SYSTEM), R.string.theme_light to (t == ThemeMode.LIGHT), R.string.theme_dark to (t == ThemeMode.DARK))) { i ->
-            val mode = ThemeMode.entries[i]
-            if (mode != s.theme) { s.theme = mode; AppearanceManager.applyTheme(mode) }
-        }
+        body.addView(settingsGroup(this) {
+            addView(segmentedControl(
+                this@SettingsActivity,
+                listOf(R.string.theme_system to (t == ThemeMode.SYSTEM), R.string.theme_light to (t == ThemeMode.LIGHT), R.string.theme_dark to (t == ThemeMode.DARK))
+            ) { i ->
+                val mode = ThemeMode.entries[i]
+                if (mode != s.theme) { s.theme = mode; AppearanceManager.applyTheme(mode) }
+            }, lp())
+        }, lp())
 
         header(R.string.set_keyboard)
-        body.addView(text(this, R.string.set_launcher_note, TextRole.SMALL), lp().margins(this, bottom = 8))
-        switch(R.string.set_haptics, s.haptics) { s.haptics = it }
-        switch(R.string.set_favorites_first, s.favoritesFirst) { s.favoritesFirst = it }
-        body.addView(text(this, R.string.set_multiline, TextRole.BODY), lp().margins(this, top = 8, bottom = 4))
-        toggle(listOf(R.string.multiline_as_saved to (s.multilineMode == MultilineMode.AS_SAVED), R.string.multiline_single to (s.multilineMode == MultilineMode.SINGLE_LINE))) { i ->
-            s.multilineMode = MultilineMode.entries[i]
-        }
-        body.addView(text(this, R.string.caveat_multiline, TextRole.SMALL), lp().margins(this, top = 4))
-        body.addView(button(this, R.string.screen_keyboard_setup, ButtonStyle.OUTLINED) {
-            startActivity(Intent(this, OnboardingActivity::class.java))
-        }, lp().margins(this, top = 8))
-        body.addView(text(this, timingText(), TextRole.SMALL), lp().margins(this, top = 8))
+        body.addView(settingsGroup(this) {
+            addView(text(this@SettingsActivity, R.string.set_launcher_note, TextRole.SMALL), lp().margins(this@SettingsActivity, bottom = 6))
+            addSwitch(R.string.set_haptics, s.haptics) { s.haptics = it }
+            addSwitch(R.string.set_favorites_first, s.favoritesFirst) { s.favoritesFirst = it }
+            addView(text(this@SettingsActivity, R.string.set_multiline, TextRole.BODY), lp().margins(this@SettingsActivity, top = 8, bottom = 6))
+            addView(segmentedControl(
+                this@SettingsActivity,
+                listOf(R.string.multiline_as_saved to (s.multilineMode == MultilineMode.AS_SAVED), R.string.multiline_single to (s.multilineMode == MultilineMode.SINGLE_LINE))
+            ) { i ->
+                s.multilineMode = MultilineMode.entries[i]
+            }, lp())
+            addView(text(this@SettingsActivity, R.string.caveat_multiline, TextRole.SMALL), lp().margins(this@SettingsActivity, top = 6))
+            addView(button(this@SettingsActivity, R.string.screen_keyboard_setup, ButtonStyle.OUTLINED) {
+                startActivity(Intent(this@SettingsActivity, OnboardingActivity::class.java))
+            }, lp().margins(this@SettingsActivity, top = 10))
+            addView(text(this@SettingsActivity, timingText(), TextRole.SMALL), lp().margins(this@SettingsActivity, top = 8))
+        }, lp())
 
         header(R.string.set_data)
-        body.addView(text(this, R.string.set_backup_note, TextRole.SMALL), lp().margins(this, bottom = 8))
-        body.addView(button(this, R.string.screen_import_export, ButtonStyle.OUTLINED) {
-            startActivity(Intent(this, ImportExportActivity::class.java))
+        body.addView(settingsGroup(this) {
+            addView(text(this@SettingsActivity, R.string.set_backup_note, TextRole.SMALL), lp().margins(this@SettingsActivity, bottom = 8))
+            addView(button(this@SettingsActivity, R.string.screen_import_export, ButtonStyle.OUTLINED) {
+                startActivity(Intent(this@SettingsActivity, ImportExportActivity::class.java))
+            }, lp())
+            addView(button(this@SettingsActivity, R.string.manage_categories, ButtonStyle.OUTLINED) {
+                startActivity(Intent(this@SettingsActivity, CategoriesActivity::class.java))
+            }, lp().margins(this@SettingsActivity, top = 8))
         }, lp())
-        body.addView(button(this, R.string.manage_categories, ButtonStyle.OUTLINED) {
-            startActivity(Intent(this, CategoriesActivity::class.java))
-        }, lp().margins(this, top = 8))
 
         header(R.string.set_permissions)
-        body.addView(text(this, R.string.set_permissions_body), lp())
+        body.addView(settingsGroup(this) {
+            addView(text(this@SettingsActivity, R.string.set_permissions_body), lp())
+        }, lp())
 
         header(R.string.screen_about)
-        body.addView(button(this, R.string.screen_about, ButtonStyle.OUTLINED) { startActivity(Intent(this, AboutActivity::class.java)) }, lp())
+        body.addView(settingsGroup(this) {
+            addView(button(this@SettingsActivity, R.string.screen_about, ButtonStyle.OUTLINED) {
+                startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
+            }, lp())
+        }, lp())
 
         header(R.string.set_danger)
-        body.addView(button(this, R.string.action_erase_all) { confirmErase() }.apply {
-            setBackgroundColor(color(R.color.ck_error)); setTextColor(color(R.color.ck_on_error))
+        body.addView(settingsGroup(this) {
+            addView(button(this@SettingsActivity, R.string.action_erase_all) { confirmErase() }.apply {
+                setBackgroundColor(color(R.color.ck_error)); setTextColor(color(R.color.ck_on_error))
+            }, lp())
         }, lp())
     }
 
@@ -130,10 +144,11 @@ class SettingsActivity : BaseActivity() {
     /** Strong confirmation: the user must type the confirmation word. */
     private fun confirmErase() {
         val word = getString(R.string.erase_confirm_word)
-        val et = EditText(this).apply { isSingleLine = true; hint = word }
+        val (til, et) = softInput(this, hintText = word, compact = true)
         val box = vertical(this).apply {
             setPadding(dp(24), dp(8), dp(24), 0)
-            addView(text(this@SettingsActivity, getString(R.string.erase_body, word))); addView(et, lp())
+            addView(text(this@SettingsActivity, getString(R.string.erase_body, word)))
+            addView(til, lp().margins(this@SettingsActivity, top = 10))
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.erase_title).setView(box)
@@ -153,5 +168,6 @@ class SettingsActivity : BaseActivity() {
                     }
                 }
             }.show()
+        focusAndSelectBaseName(et)
     }
 }

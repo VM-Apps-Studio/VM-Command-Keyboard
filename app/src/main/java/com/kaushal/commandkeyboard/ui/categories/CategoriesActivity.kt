@@ -4,10 +4,8 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.Gravity
 import android.view.ViewGroup
-import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -27,7 +25,11 @@ import com.kaushal.commandkeyboard.ui.common.BaseActivity
 import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
-import com.kaushal.commandkeyboard.ui.common.card
+import com.kaushal.commandkeyboard.ui.common.TonalMenuItem
+import com.kaushal.commandkeyboard.ui.common.focusAndSelectBaseName
+import com.kaushal.commandkeyboard.ui.common.showTonalMenu
+import com.kaushal.commandkeyboard.ui.common.softCard
+import com.kaushal.commandkeyboard.ui.common.softInput
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.horizontal
@@ -71,7 +73,7 @@ class CategoriesActivity : BaseActivity() {
                 addView(info, lp(0, -2, 1f))
                 addView(more)
             }
-            val c = card(ctx, row).apply {
+            val c = softCard(ctx, row).apply {
                 layoutParams = RecyclerView.LayoutParams(-1, -2).apply {
                     setMargins(0, 0, 0, ctx.dp(6))
                 }
@@ -94,21 +96,23 @@ class CategoriesActivity : BaseActivity() {
             }
             h.root.setOnClickListener { open() }
             h.more.setOnClickListener { anchor ->
-                PopupMenu(this@CategoriesActivity, anchor).apply {
-                    menu.add(0, 1, 0, R.string.action_open)
-                    menu.add(0, 2, 1, R.string.action_rename)
-                    menu.add(0, 3, 2, if (c.isActive) R.string.action_deactivate else R.string.action_activate)
-                    menu.add(0, 4, 3, R.string.action_delete)
-                    setOnMenuItemClickListener {
-                        when (it.itemId) {
-                            1 -> open()
-                            2 -> askName(c)
-                            3 -> toggle(c)
-                            4 -> confirmDelete(c)
-                        }
-                        true
+                showTonalMenu(
+                    this@CategoriesActivity,
+                    anchor,
+                    listOf(
+                        TonalMenuItem(1, getString(R.string.action_open), R.drawable.ic_arrow_back),
+                        TonalMenuItem(2, getString(R.string.action_rename), R.drawable.ic_edit),
+                        TonalMenuItem(3, getString(if (c.isActive) R.string.action_deactivate else R.string.action_activate), R.drawable.ic_visibility),
+                        TonalMenuItem(4, getString(R.string.action_delete), R.drawable.ic_delete, destructive = true)
+                    )
+                ) { id ->
+                    when (id) {
+                        1 -> open()
+                        2 -> askName(c)
+                        3 -> toggle(c)
+                        4 -> confirmDelete(c)
                     }
-                }.show()
+                }
             }
         }
     }
@@ -244,8 +248,9 @@ class CategoriesActivity : BaseActivity() {
     }
 
     private fun askName(existing: CategoryEntity?) {
-        val et = EditText(this).apply { setText(existing?.name ?: ""); isSingleLine = true; hint = getString(R.string.field_category_name) }
-        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(et, lp()) }
+        val (til, et) = softInput(this, hintRes = R.string.field_category_name, compact = true)
+        et.setText(existing?.name ?: "")
+        val box = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0); addView(til, lp()) }
         MaterialAlertDialogBuilder(this)
             .setTitle(if (existing == null) R.string.action_add_category else R.string.action_rename)
             .setView(box)
@@ -267,5 +272,6 @@ class CategoriesActivity : BaseActivity() {
                     }
                 }
             }.show()
+        focusAndSelectBaseName(et)
     }
 }

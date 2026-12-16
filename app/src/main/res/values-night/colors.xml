@@ -3,9 +3,15 @@
     <color name="ck_background">#121412</color>
     <color name="ck_surface">#1B1D1B</color>
     <color name="ck_surface_variant">#2A2C29</color>
+    <color name="ck_surface_container_lowest">#0D0F0D</color>
+    <color name="ck_surface_container_low">#171917</color>
+    <color name="ck_surface_container">#1F211E</color>
+    <color name="ck_surface_container_high">#282A27</color>
+    <color name="ck_surface_container_highest">#323531</color>
     <color name="ck_on_surface">#E3E3DE</color>
     <color name="ck_on_surface_variant">#B4B7AF</color>
     <color name="ck_outline">#4A4D46</color>
+    <color name="ck_outline_variant">#2E312C</color>
     <color name="ck_primary">#7FD3C5</color>
     <color name="ck_on_primary">#00382F</color>
     <color name="ck_primary_container">#0F5148</color>

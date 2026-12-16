@@ -4,6 +4,7 @@ import android.os.Bundle
 import android.view.View
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
@@ -11,18 +12,22 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.kaushal.commandkeyboard.R
 
-/** Shared screen frame: toolbar + content, edge insets handled once. */
+/** Shared screen frame: toolbar + content, edge-to-edge insets handled once. */
 abstract class BaseActivity : AppCompatActivity() {
     lateinit var toolbar: MaterialToolbar
     lateinit var contentFrame: FrameLayout
 
     protected fun setScreen(@StringRes title: Int, showBack: Boolean, content: View) {
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(color(R.color.ck_background))
+        }
         toolbar = MaterialToolbar(this).apply {
             setTitle(title)
+            setBackgroundColor(color(R.color.ck_background))
             // Compact header: 52dp instead of 64dp, title on the left, actions on the right.
             minimumHeight = dp(52)
-            setTitleTextAppearance(this@BaseActivity, com.google.android.material.R.style.TextAppearance_Material3_TitleLarge)
+            setTitleTextAppearance(this@BaseActivity, R.style.TextAppearance_CK_TitleLarge)
             if (showBack) {
                 setNavigationIcon(R.drawable.ic_arrow_back)
                 navigationContentDescription = getString(R.string.action_back)
@@ -42,6 +47,7 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
     }
 

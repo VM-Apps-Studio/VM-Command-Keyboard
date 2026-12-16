@@ -5,7 +5,6 @@ import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
 import android.view.View
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -36,6 +35,8 @@ import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.softInput
+import com.kaushal.commandkeyboard.ui.common.styleTonalChip
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
@@ -123,50 +124,13 @@ class EditorActivity : BaseActivity() {
     }
 
         @android.annotation.SuppressLint("ClickableViewAccessibility")
-    private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> {
-        val til = TextInputLayout(this, null, com.google.android.material.R.attr.textInputOutlinedStyle).apply {
-            this.hint = getString(hint)
-            val r = dp(12).toFloat(); setBoxCornerRadii(r, r, r, r)
-        }
-        val et = (if (mono) android.view.LayoutInflater.from(til.context).inflate(R.layout.field_code, null) as TextInputEditText
-                  else TextInputEditText(til.context)).apply {
-            id = View.generateViewId()
-            if (multiLine) {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-                // Order matters: isSingleLine = false resets maxLines, so the height limit is set AFTER it.
-                isSingleLine = false
-                minLines = if (mono) 6 else 2
-                maxLines = if (mono) 10 else 4
-                gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                // NOTE: do NOT enable scrollbars from code here. A programmatic scrollbar has no thumb
-                // drawable and crashes on a real phone at the first draw (Robolectric never draws it).
-                setOnTouchListener { v, event ->
-                    val tv = v as? android.widget.TextView
-                    if (tv != null && (tv.canScrollVertically(1) || tv.canScrollVertically(-1))) {
-                        v.parent?.requestDisallowInterceptTouchEvent(true)
-                        if ((event.action and android.view.MotionEvent.ACTION_MASK) == android.view.MotionEvent.ACTION_UP ||
-                            (event.action and android.view.MotionEvent.ACTION_MASK) == android.view.MotionEvent.ACTION_CANCEL) {
-                            v.parent?.requestDisallowInterceptTouchEvent(false)
-                        }
-                    }
-                    false
-                }
-            } else {
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-            }
-            if (mono) {
-                typeface = MONO
-                textSize = 13.5f
-            }
-        }
-        til.addView(et)
-        return til to et
-    }
+    private fun input(hint: Int, multiLine: Boolean = false, mono: Boolean = false): Pair<TextInputLayout, TextInputEditText> =
+        softInput(this, hintRes = hint, multiLine = multiLine, mono = mono)
 
     private fun section(label: Int) = text(this, label, TextRole.TITLE).also { body.addView(it, lp().margins(this, top = 16, bottom = 4)) }
 
     private fun switch(label: Int): MaterialSwitch = MaterialSwitch(this).apply {
-        setText(label); minHeight = dp(48)
+        setText(label); minHeight = dp(48); includeFontPadding = false
     }.also { body.addView(it, lp()) }
 
     private fun buildForm() {
@@ -195,7 +159,7 @@ class EditorActivity : BaseActivity() {
         typeGroup = com.kaushal.commandkeyboard.ui.common.JustifiedChipGroup(this).apply { isSingleSelection = true; isSelectionRequired = true }
         ItemType.entries.forEach { t ->
             typeGroup.addView(Chip(this).apply {
-                id = View.generateViewId(); tag = t; text = Labels.type(this@EditorActivity, t); isCheckable = true
+                id = View.generateViewId(); tag = t; text = Labels.type(this@EditorActivity, t); isCheckable = true; styleTonalChip(this, this@EditorActivity)
                 setOnClickListener { selectedType = t }
             })
         }
@@ -273,7 +237,7 @@ class EditorActivity : BaseActivity() {
         categoryGroup.removeAllViews()
         categories.filter { it.isActive || it.id == existing?.categoryId }.forEach { c ->
             categoryGroup.addView(Chip(this).apply {
-                id = View.generateViewId(); isCheckable = true
+                id = View.generateViewId(); isCheckable = true; styleTonalChip(this, this@EditorActivity)
                 text = if (c.isActive) c.name else getString(R.string.category_with_inactive, c.name)
                 isChecked = c.id == selectedCategory
                 setOnClickListener { selectedCategory = c.id; categoryError.visibility = View.GONE }
@@ -294,7 +258,7 @@ class EditorActivity : BaseActivity() {
         val parsed = VariableParser.parse(content)
         parsed.variables.forEach { v ->
             varsGroup.addView(Chip(this).apply {
-                isClickable = false; isCheckable = false
+                isClickable = false; isCheckable = false; styleTonalChip(this, this@EditorActivity)
                 text = when {
                     v.default == null -> getString(R.string.var_required, v.name)
                     v.default.isEmpty() -> getString(R.string.var_optional_empty, v.name)
@@ -302,7 +266,7 @@ class EditorActivity : BaseActivity() {
                 }
             })
         }
-        parsed.reserved.forEach { r -> varsGroup.addView(Chip(this).apply { isClickable = false; text = getString(R.string.var_reserved, r) }) }
+        parsed.reserved.forEach { r -> varsGroup.addView(Chip(this).apply { isClickable = false; styleTonalChip(this, this@EditorActivity); text = getString(R.string.var_reserved, r) }) }
         varsEmpty.setText(R.string.vars_none)
         varsEmpty.visibility = if (parsed.variables.isEmpty() && parsed.reserved.isEmpty()) View.VISIBLE else View.GONE
         val w = parsed.warnings.map {
@@ -325,8 +289,9 @@ class EditorActivity : BaseActivity() {
         }
         val form = vertical(this).apply { setPadding(dp(24), dp(8), dp(24), 0) }
         val fields = parsed.variables.associate { v ->
-            val et = EditText(this).apply { hint = v.name; setText(v.default ?: ""); isSingleLine = true }
-            form.addView(text(this, v.name, TextRole.SMALL)); form.addView(et, lp())
+            val (til, et) = softInput(this, hintText = v.name, compact = true)
+            et.setText(v.default ?: "")
+            form.addView(til, lp().margins(this, top = 8))
             v.name to et
         }
         MaterialAlertDialogBuilder(this)

@@ -3,7 +3,6 @@ package com.kaushal.commandkeyboard.ui.importexport
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
-import android.widget.CheckBox
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -19,17 +18,17 @@ import com.kaushal.commandkeyboard.importexport.ImportParseResult
 import com.kaushal.commandkeyboard.importexport.RestoreValidation
 import com.kaushal.commandkeyboard.importexport.TextImport
 import com.kaushal.commandkeyboard.ui.common.BaseActivity
-import com.kaushal.commandkeyboard.ui.common.ButtonStyle
 import com.kaushal.commandkeyboard.ui.common.Labels
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
-import com.kaushal.commandkeyboard.ui.common.card
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.formatCount
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
+import com.kaushal.commandkeyboard.ui.common.softCard
 import com.kaushal.commandkeyboard.ui.common.text
+import com.kaushal.commandkeyboard.ui.common.tonalCheckRow
 import com.kaushal.commandkeyboard.ui.common.vertical
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -94,7 +93,7 @@ class ImportExportActivity : BaseActivity() {
             addView(text(this@ImportExportActivity, desc), lp().margins(this@ImportExportActivity, top = 4))
             addView(button(this@ImportExportActivity, action) { onClick() }, lp(-2, -2).margins(this@ImportExportActivity, top = 8))
         }
-        body.addView(card(this, col), lp().margins(this, top = 8))
+        body.addView(softCard(this, col), lp().margins(this, top = 8))
     }
 
     private fun setStatus(res: Int, error: Boolean, vararg args: Any) {
@@ -156,20 +155,21 @@ class ImportExportActivity : BaseActivity() {
     }
 
     private fun showRestorePreview(data: BackupData) {
-        val backupFirst = CheckBox(this).apply { setText(R.string.restore_backup_first); isChecked = true; minHeight = dp(48) }
+        var backupFirstChecked = true
+        val backupFirst = tonalCheckRow(this, R.string.restore_backup_first, true) { backupFirstChecked = it }
         val box = vertical(this).apply {
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(text(this@ImportExportActivity, getString(R.string.restore_preview,
                 formatCount(data.items.size), formatCount(data.categories.size), data.exportTimestamp.ifEmpty { "-" })))
             addView(text(this@ImportExportActivity, R.string.restore_replace_warning).apply { setTextColor(color(R.color.ck_error)) },
-                lp().margins(this@ImportExportActivity, top = 8))
+                lp().margins(this@ImportExportActivity, top = 8, bottom = 10))
             addView(backupFirst, lp())
         }
         MaterialAlertDialogBuilder(this)
             .setTitle(R.string.restore_confirm_title).setView(box)
             .setNegativeButton(R.string.action_cancel, null)
             .setPositiveButton(R.string.action_restore) { _, _ ->
-                if (backupFirst.isChecked) {
+                if (backupFirstChecked) {
                     pendingRestore = data
                     safetyBackupLauncher.launch("before-restore-" + backupFileName())
                 } else lifecycleScope.launch { doRestore(data) }
@@ -209,14 +209,15 @@ class ImportExportActivity : BaseActivity() {
     }
 
     private fun showImportPreview(result: ImportParseResult, unknown: List<String>, inactiveUsed: List<String>) {
-        val createNew = CheckBox(this).apply {
-            text = getString(R.string.import_create_categories, unknown.joinToString(", ")); isChecked = true; minHeight = dp(48)
+        var createNewChecked = true
+        val createNew = tonalCheckRow(this, getString(R.string.import_create_categories, unknown.joinToString(", ")), true) {
+            createNewChecked = it
         }
         val box = vertical(this).apply {
             setPadding(dp(24), dp(8), dp(24), 0)
             addView(text(this@ImportExportActivity, getString(R.string.import_preview_counts, formatCount(result.accepted.size), formatCount(result.rejected.size))))
-            if (unknown.isNotEmpty()) addView(createNew, lp())
-            if (unknown.isNotEmpty() || inactiveUsed.isNotEmpty()) addView(text(this@ImportExportActivity, R.string.import_other_note, TextRole.SMALL), lp())
+            if (unknown.isNotEmpty()) addView(createNew, lp().margins(this@ImportExportActivity, top = 10))
+            if (unknown.isNotEmpty() || inactiveUsed.isNotEmpty()) addView(text(this@ImportExportActivity, R.string.import_other_note, TextRole.SMALL), lp().margins(this@ImportExportActivity, top = 6))
             if (result.rejected.isNotEmpty()) {
                 addView(text(this@ImportExportActivity, R.string.import_rejected_title, TextRole.TITLE), lp().margins(this@ImportExportActivity, top = 12))
                 val lines = result.rejected.take(100).joinToString("\n") {
@@ -233,7 +234,7 @@ class ImportExportActivity : BaseActivity() {
             dialog.setPositiveButton(getString(R.string.action_import_n, formatCount(result.accepted.size))) { _, _ ->
                 lifecycleScope.launch {
                     try {
-                        val n = ckApp.library.importCandidates(result.accepted, unknown.isNotEmpty() && createNew.isChecked)
+                        val n = ckApp.library.importCandidates(result.accepted, unknown.isNotEmpty() && createNewChecked)
                         setStatus(R.string.import_done, false, formatCount(n), formatCount(result.rejected.size))
                     } catch (e: Exception) {
                         setStatus(R.string.import_failed_unchanged, true)
