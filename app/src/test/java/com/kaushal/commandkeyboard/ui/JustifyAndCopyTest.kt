@@ -105,7 +105,7 @@ class JustifyAndCopyTest {
         idle()
         assertEquals(withVars.item.content, cm.primaryClip!!.getItemAt(0).text.toString())
         // New layout: All/Favorites segmented control, small "+" FAB.
-        val seg = find(root, com.google.android.material.button.MaterialButtonToggleGroup::class.java).single()
+        val seg = find(root, android.widget.LinearLayout::class.java).first { it.tag == "ck_segmented_control" }
         assertEquals(3, seg.childCount)
         seg.getChildAt(1).performClick(); idle()
         val vmField = MainActivity::class.java.getDeclaredMethod("getVm").apply { isAccessible = true }

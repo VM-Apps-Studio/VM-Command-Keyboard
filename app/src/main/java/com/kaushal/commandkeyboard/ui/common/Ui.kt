@@ -253,6 +253,7 @@ fun segmentedControl(
     onPick: (Int) -> Unit
 ): LinearLayout {
     val track = LinearLayout(ctx).apply {
+        tag = "ck_segmented_control"
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         val pad = ctx.dp(3)
