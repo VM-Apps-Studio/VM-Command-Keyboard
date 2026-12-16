@@ -583,8 +583,7 @@ class MemberAdapter(
             addView(copy)
             addView(more)
         }
-        val c = card(ctx, inner).apply {
-            radius = ctx.dp(12).toFloat()
+        val c = softCard(ctx, inner, R.color.ck_surface_container_low, radiusDp = 12).apply {
             layoutParams = RecyclerView.LayoutParams(-1, -2).apply { setMargins(0, ctx.dp(3), 0, ctx.dp(3)) }
             isClickable = true
         }
