@@ -45,6 +45,7 @@ import kotlin.math.roundToInt
 
 /** Small helpers so screens are built from the same tokens (no duplicated styling logic). */
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
+fun Context.spToPx(sp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics).roundToInt()
 fun Context.dimen(id: Int): Int = resources.getDimensionPixelSize(id)
 fun Context.color(@ColorRes id: Int): Int = ContextCompat.getColor(this, id)
 
@@ -93,11 +94,29 @@ fun text(ctx: Context, value: CharSequence = "", role: TextRole = TextRole.BODY)
     includeFontPadding = false
     setTextColor(ctx.color(if (role == TextRole.SMALL) R.color.ck_on_surface_variant else R.color.ck_on_surface))
     when (role) {
-        TextRole.TITLE -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title)); setTypeface(typeface, Typeface.BOLD) }
-        TextRole.HEADER -> { setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f); setTypeface(typeface, Typeface.BOLD) }
-        TextRole.SMALL -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small))
-        TextRole.MONO -> { setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small)); typeface = MONO }
-        TextRole.BODY -> setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_body))
+        TextRole.TITLE -> {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_title))
+            setTypeface(typeface, Typeface.BOLD)
+            TextViewCompat.setLineHeight(this, ctx.spToPx(22f))
+        }
+        TextRole.HEADER -> {
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
+            setTypeface(typeface, Typeface.BOLD)
+            TextViewCompat.setLineHeight(this, ctx.spToPx(26f))
+        }
+        TextRole.SMALL -> {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small))
+            TextViewCompat.setLineHeight(this, ctx.spToPx(18f))
+        }
+        TextRole.MONO -> {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_small))
+            typeface = MONO
+            TextViewCompat.setLineHeight(this, ctx.spToPx(18f))
+        }
+        TextRole.BODY -> {
+            setTextSize(TypedValue.COMPLEX_UNIT_PX, ctx.resources.getDimension(R.dimen.text_body))
+            TextViewCompat.setLineHeight(this, ctx.spToPx(20f))
+        }
     }
 }
 

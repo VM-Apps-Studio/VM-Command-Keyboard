@@ -22,6 +22,8 @@ import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.color
 import com.kaushal.commandkeyboard.ui.common.dp
+import com.kaushal.commandkeyboard.ui.common.spToPx
+import androidx.core.widget.TextViewCompat
 import com.kaushal.commandkeyboard.ui.common.focusAndSelectBaseName
 import com.kaushal.commandkeyboard.ui.common.lp
 import com.kaushal.commandkeyboard.ui.common.margins
@@ -36,27 +38,31 @@ import kotlinx.coroutines.launch
 
 class SettingsActivity : BaseActivity() {
     private lateinit var body: LinearLayout
+    private lateinit var scroll: ScrollView
     private val s get() = ckApp.settings
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         body = vertical(this).apply { setPadding(dp(16), dp(8), dp(16), dp(32)) }
-        setScreen(R.string.screen_settings, true, ScrollView(this).apply { addView(body) })
+        scroll = ScrollView(this).apply { addView(body) }
+        setScreen(R.string.screen_settings, true, scroll)
         build()
     }
 
     /** Language changed: redraw this screen in place (no restart, no flash). */
     override fun onLocaleChanged() {
+        val y = scroll.scrollY
         toolbar.setTitle(R.string.screen_settings)
         body.removeAllViews()
         build()
+        scroll.post { scroll.scrollTo(0, y) }
     }
 
     private fun header(res: Int) = body.addView(text(this, res, TextRole.TITLE), lp().margins(this, top = 20, bottom = 8, start = 4))
 
     private fun LinearLayout.addSwitch(label: Int, value: Boolean, onChange: (Boolean) -> Unit) {
         addView(MaterialSwitch(this@SettingsActivity).apply {
-            setText(label); isChecked = value; minHeight = dp(48); includeFontPadding = false
+            setText(label); isChecked = value; minHeight = dp(48); includeFontPadding = false; maxLines = 1; TextViewCompat.setLineHeight(this, spToPx(20f))
             setOnCheckedChangeListener { _, c -> onChange(c) }
         }, lp())
     }

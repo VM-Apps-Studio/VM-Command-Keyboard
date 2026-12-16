@@ -154,7 +154,7 @@
     <string name="about_newline_title">Multi-line text and terminals</string>
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy">No internet permission and no storage permission. No analytics or ads. Search text and variable values typed in the keyboard are never saved. In password fields the library is hidden unless you tap Show anyway.</string>
-    <string name="caveat_multiline">Some fields ignore or change line breaks. In a terminal such as Termux, a line break inside inserted text may act like Enter and run lines.</string>
+    <string name="caveat_multiline">Some fields ignore or alter line breaks; in terminals like Termux, line breaks may run as Enter.</string>
     <string name="onb_intro">Android requires you to enable a new keyboard yourself. Android will show its own standard warning that a keyboard can read what you type. This keyboard stores nothing you type and has no internet permission.</string>
     <string name="onb_step1_title">1. Enable the keyboard</string>
     <string name="onb_step1_body">Turn on VM CommandKeyboard in the list.</string>
@@ -177,7 +177,7 @@
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
     <string name="set_keyboard">Keyboard</string>
-    <string name="set_launcher_note">This keyboard is a command launcher, not a replacement for everyday typing. Use its keyboard key to switch back.</string>
+    <string name="set_launcher_note">Command launcher only, not for everyday typing. Tap the keyboard key to switch back.</string>
     <string name="set_haptics">Vibrate on key tap</string>
     <string name="set_favorites_first">Show favorites first</string>
     <string name="set_multiline">Multi-line insert</string>
@@ -187,9 +187,9 @@
     <string name="timing_ms">%1$d ms</string>
     <string name="timing_untested">not measured yet</string>
     <string name="set_data">Your data</string>
-    <string name="set_backup_note">Data is stored only on this phone. Android cloud backup and device transfer are switched off for this app, so your own JSON backup is the only backup.</string>
+    <string name="set_backup_note">Data stays only on this phone (cloud backup is off), so your own JSON export is the only backup.</string>
     <string name="set_permissions">Permissions</string>
-    <string name="set_permissions_body">This app requests no permissions. No internet, no storage, no contacts, no location. Files are opened and saved only through the system file picker.</string>
+    <string name="set_permissions_body">No permissions requested (no internet, storage, contacts, or location). Files use the system picker.</string>
     <string name="set_danger">Erase</string>
     <string name="erase_title">Erase all your data?</string>
     <string name="erase_body">This deletes every item and category on this phone and resets settings. It cannot be undone. Make a backup first. Type %1$s to confirm.</string>

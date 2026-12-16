@@ -154,7 +154,7 @@
     <string name="about_newline_title">कई पंक्तियों वाला टेक्स्ट और टर्मिनल</string>
     <string name="about_privacy_title">प्राइवेसी</string>
     <string name="about_privacy">कोई इंटरनेट या स्टोरेज परमिशन नहीं। कोई एनालिटिक्स या विज्ञापन नहीं। कीबोर्ड में लिखी खोज और वेरिएबल वैल्यू कभी सेव नहीं होतीं। पासवर्ड फ़ील्ड में लाइब्रेरी छिपी रहती है, जब तक आप Show anyway न दबाएँ।</string>
-    <string name="caveat_multiline">कुछ फ़ील्ड लाइन ब्रेक को छोड़ देते या बदल देते हैं। Termux जैसे टर्मिनल में डाले गए टेक्स्ट के अंदर लाइन ब्रेक Enter जैसा काम करके लाइनें चला सकता है।</string>
+    <string name="caveat_multiline">कुछ फ़ील्ड लाइन ब्रेक बदल या हटा देते हैं; Termux जैसे टर्मिनल में यह Enter जैसा चल सकता है।</string>
     <string name="onb_intro">नया कीबोर्ड Android में आपको ख़ुद चालू करना होता है। Android अपनी सामान्य चेतावनी दिखाएगा कि कीबोर्ड टाइप किया हुआ पढ़ सकता है। यह कीबोर्ड आपका टाइप किया कुछ भी सेव नहीं करता और इसके पास इंटरनेट परमिशन नहीं है।</string>
     <string name="onb_step1_title">1. कीबोर्ड चालू करें</string>
     <string name="onb_step1_body">सूची में VM CommandKeyboard चालू करें।</string>
@@ -177,7 +177,7 @@
     <string name="theme_light">लाइट</string>
     <string name="theme_dark">डार्क</string>
     <string name="set_keyboard">कीबोर्ड</string>
-    <string name="set_launcher_note">यह कीबोर्ड एक कमांड लॉन्चर है, रोज़ की टाइपिंग का विकल्प नहीं। वापस जाने के लिए इसकी कीबोर्ड कुंजी दबाएँ।</string>
+    <string name="set_launcher_note">यह केवल कमांड लॉन्चर है, रोज़ टाइपिंग के लिए नहीं। वापस जाने के लिए कीबोर्ड कुंजी दबाएँ।</string>
     <string name="set_haptics">कुंजी दबाने पर वाइब्रेट</string>
     <string name="set_favorites_first">पसंदीदा पहले दिखाएँ</string>
     <string name="set_multiline">कई पंक्तियों वाला टेक्स्ट</string>
@@ -187,9 +187,9 @@
     <string name="timing_ms">%1$d ms</string>
     <string name="timing_untested">अभी मापा नहीं गया</string>
     <string name="set_data">आपका डेटा</string>
-    <string name="set_backup_note">डेटा सिर्फ़ इसी फ़ोन पर रहता है। इस ऐप के लिए Android क्लाउड Backup और डिवाइस ट्रांसफ़र बंद हैं, इसलिए आपका अपना JSON Backup ही एकमात्र Backup है।</string>
+    <string name="set_backup_note">डेटा केवल इसी फ़ोन पर रहता है (क्लाउड बैकअप बंद है), इसलिए आपका JSON एक्सपोर्ट ही बैकअप है।</string>
     <string name="set_permissions">परमिशन</string>
-    <string name="set_permissions_body">यह ऐप कोई परमिशन नहीं माँगता। न इंटरनेट, न स्टोरेज, न कॉन्टैक्ट, न लोकेशन। फ़ाइलें सिर्फ़ सिस्टम फ़ाइल पिकर से खोली और सेव की जाती हैं।</string>
+    <string name="set_permissions_body">कोई परमिशन नहीं (इंटरनेट, स्टोरेज, कॉन्टैक्ट या लोकेशन नहीं)। फ़ाइलें सिस्टम पिकर से खुलती हैं।</string>
     <string name="set_danger">मिटाएँ</string>
     <string name="erase_title">आपका पूरा डेटा मिटाएँ?</string>
     <string name="erase_body">इससे इस फ़ोन के सभी आइटम और कैटेगरी मिट जाएँगे और सेटिंग्स रीसेट होंगी। इसे वापस नहीं लाया जा सकता। पहले Backup बना लें। पुष्टि के लिए %1$s लिखें।</string>
