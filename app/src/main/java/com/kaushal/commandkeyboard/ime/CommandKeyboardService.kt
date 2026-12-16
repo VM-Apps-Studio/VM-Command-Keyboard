@@ -72,7 +72,7 @@ class CommandKeyboardService : InputMethodService(), KeyboardCallbacks {
         return newUi.root
     }
 
-    private fun configKey() = settings.language + settings.theme.name +
+    private fun configKey() = settings.language + settings.theme.name + settings.accent.name + settings.amoledBlack +
         (resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) + resources.configuration.orientation
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {

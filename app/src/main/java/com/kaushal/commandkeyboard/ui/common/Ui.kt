@@ -37,6 +37,7 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.chip.Chip
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
+import com.google.android.material.R as M3R
 import com.kaushal.commandkeyboard.R
 import com.kaushal.commandkeyboard.search.SearchRanker
 import java.text.NumberFormat
@@ -48,6 +49,20 @@ fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toIn
 fun Context.spToPx(sp: Float): Int = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics).roundToInt()
 fun Context.dimen(id: Int): Int = resources.getDimensionPixelSize(id)
 fun Context.color(@ColorRes id: Int): Int = ContextCompat.getColor(this, id)
+
+
+fun Context.resolveSurfaceColor(@ColorRes fallbackRes: Int): Int = when (fallbackRes) {
+    R.color.ck_primary -> themeColor(M3R.attr.colorPrimary)
+    R.color.ck_on_primary -> themeColor(M3R.attr.colorOnPrimary)
+    R.color.ck_primary_container -> themeColor(M3R.attr.colorPrimaryContainer)
+    R.color.ck_on_primary_container -> themeColor(M3R.attr.colorOnPrimaryContainer)
+    R.color.ck_surface_container_lowest -> themeColor(M3R.attr.colorSurfaceContainerLowest)
+    R.color.ck_surface_container_low -> themeColor(M3R.attr.colorSurfaceContainerLow)
+    R.color.ck_surface_container -> themeColor(M3R.attr.colorSurfaceContainer)
+    R.color.ck_surface_container_high -> themeColor(M3R.attr.colorSurfaceContainerHigh)
+    R.color.ck_surface_container_highest -> themeColor(M3R.attr.colorSurfaceContainerHighest)
+    else -> color(fallbackRes)
+}
 
 fun Context.themeColor(@AttrRes attr: Int): Int {
     val tv = TypedValue(); theme.resolveAttribute(attr, tv, true); return tv.data
@@ -161,7 +176,7 @@ fun softCard(
     radius = ctx.dp(radiusDp).toFloat()
     cardElevation = 0f
     strokeWidth = 0
-    setCardBackgroundColor(ctx.color(bgColorRes))
+    setCardBackgroundColor(ctx.resolveSurfaceColor(bgColorRes))
     addView(content)
 }
 
@@ -171,12 +186,12 @@ fun styleTonalChip(chip: Chip, ctx: Context) {
     chip.includeFontPadding = false
     chip.chipBackgroundColor = ColorStateList(
         arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-        intArrayOf(ctx.color(R.color.ck_primary_container), ctx.color(R.color.ck_surface_container_high))
+        intArrayOf(ctx.themeColor(M3R.attr.colorPrimaryContainer), ctx.themeColor(M3R.attr.colorSurfaceContainerHigh))
     )
     chip.setTextColor(
         ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(ctx.color(R.color.ck_on_primary_container), ctx.color(R.color.ck_on_surface))
+            intArrayOf(ctx.themeColor(M3R.attr.colorOnPrimaryContainer), ctx.color(R.color.ck_on_surface))
         )
     )
 }
@@ -195,7 +210,7 @@ fun softInput(
 ): Pair<TextInputLayout, TextInputEditText> {
     val til = TextInputLayout(ctx).apply {
         boxBackgroundMode = TextInputLayout.BOX_BACKGROUND_FILLED
-        boxBackgroundColor = ctx.color(R.color.ck_surface_container_high)
+        boxBackgroundColor = ctx.themeColor(M3R.attr.colorSurfaceContainerHigh)
         boxStrokeWidth = 0
         boxStrokeWidthFocused = 0
         val r = ctx.dp(14).toFloat()
@@ -278,7 +293,7 @@ fun segmentedControl(
         val pad = ctx.dp(3)
         setPadding(pad, pad, pad, pad)
         background = GradientDrawable().apply {
-            setColor(ctx.color(R.color.ck_surface_container_high))
+            setColor(ctx.themeColor(M3R.attr.colorSurfaceContainerHigh))
             cornerRadius = ctx.dp(heightDp / 2 + 4).toFloat()
         }
     }
@@ -291,7 +306,7 @@ fun segmentedControl(
             tv.setTextColor(ctx.color(if (active) R.color.ck_on_primary_container else R.color.ck_on_surface_variant))
             tv.setTypeface(Typeface.DEFAULT, if (active) Typeface.BOLD else Typeface.NORMAL)
             tv.background = GradientDrawable().apply {
-                setColor(if (active) ctx.color(R.color.ck_primary_container) else Color.TRANSPARENT)
+                setColor(if (active) ctx.themeColor(M3R.attr.colorPrimaryContainer) else Color.TRANSPARENT)
                 cornerRadius = ctx.dp(heightDp / 2).toFloat()
             }
         }
@@ -338,7 +353,7 @@ fun showTonalMenu(
     val container = vertical(ctx).apply {
         setPadding(ctx.dp(6), ctx.dp(6), ctx.dp(6), ctx.dp(6))
         background = GradientDrawable().apply {
-            setColor(ctx.color(R.color.ck_surface_container_high))
+            setColor(ctx.themeColor(M3R.attr.colorSurfaceContainerHigh))
             cornerRadius = ctx.dp(20).toFloat()
         }
         elevation = ctx.dp(6).toFloat()
@@ -413,7 +428,7 @@ fun tonalCheckRow(
     val circle = FrameLayout(ctx)
     val icon = ImageView(ctx).apply {
         setImageResource(R.drawable.ic_check)
-        imageTintList = ColorStateList.valueOf(ctx.color(R.color.ck_on_primary))
+        imageTintList = ColorStateList.valueOf(ctx.themeColor(M3R.attr.colorOnPrimary))
     }
     circle.addView(icon, FrameLayout.LayoutParams(ctx.dp(14), ctx.dp(14), Gravity.CENTER))
     val label = text(ctx, labelText, TextRole.BODY).apply { textSize = 14f }
@@ -426,7 +441,7 @@ fun tonalCheckRow(
         circle.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             if (checked) {
-                setColor(ctx.color(R.color.ck_primary))
+                setColor(ctx.themeColor(M3R.attr.colorPrimary))
             } else {
                 setColor(Color.TRANSPARENT)
                 setStroke(ctx.dp(2), ctx.color(R.color.ck_outline))
@@ -445,6 +460,75 @@ fun tonalCheckRow(
         onChanged(checked)
     }
     return row
+}
+
+
+/** v2.0 Rule 6: Sleek borderless 44dp x 24dp tonal switch replacing bulky MaterialSwitch. */
+class TonalSwitchRow(
+    ctx: Context,
+    @StringRes labelRes: Int,
+    initialChecked: Boolean = false
+) : LinearLayout(ctx) {
+    private val labelView: TextView
+    private val track: FrameLayout
+    private val thumb: View
+    private var listener: ((TonalSwitchRow, Boolean) -> Unit)? = null
+
+    var isChecked: Boolean = initialChecked
+        set(value) {
+            if (field == value) return
+            field = value
+            render(animate = true)
+            listener?.invoke(this, value)
+        }
+
+    init {
+        orientation = HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        minimumHeight = ctx.dp(46)
+        isClickable = true
+        isFocusable = true
+        val ripple = TypedValue().also { ctx.theme.resolveAttribute(android.R.attr.selectableItemBackground, it, true) }.resourceId
+        setBackgroundResource(ripple)
+
+        labelView = text(ctx, labelRes, TextRole.BODY).apply {
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+        }
+        addView(labelView, lp(0, -2, 1f).apply { marginEnd = ctx.dp(12) })
+
+        track = FrameLayout(ctx).apply {
+            setPadding(ctx.dp(3), ctx.dp(3), ctx.dp(3), ctx.dp(3))
+        }
+        thumb = View(ctx)
+        track.addView(thumb, FrameLayout.LayoutParams(ctx.dp(18), ctx.dp(18), Gravity.CENTER_VERTICAL or Gravity.START))
+        addView(track, LinearLayout.LayoutParams(ctx.dp(44), ctx.dp(24)))
+
+        render(animate = false)
+        setOnClickListener { isChecked = !isChecked }
+    }
+
+    fun setOnCheckedChangeListener(l: ((TonalSwitchRow, Boolean) -> Unit)?) {
+        listener = l
+    }
+
+    private fun render(animate: Boolean) {
+        val ctx = context
+        track.background = GradientDrawable().apply {
+            setColor(ctx.color(if (isChecked) R.color.ck_primary else R.color.ck_surface_container_highest))
+            cornerRadius = ctx.dp(12).toFloat()
+        }
+        thumb.background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(ctx.color(if (isChecked) R.color.ck_on_primary else R.color.ck_on_surface_variant))
+        }
+        val targetX = if (isChecked) ctx.dp(20).toFloat() else 0f
+        if (animate) {
+            thumb.animate().translationX(targetX).setDuration(140).start()
+        } else {
+            thumb.translationX = targetX
+        }
+    }
 }
 
 /** v2.0 Rule 2: Grouped Settings container under section headers. */

@@ -298,4 +298,19 @@
     <string name="cat_delete_all_confirm">यह कैटेगरी को उसकी %1$s कमांड के साथ हमेशा के लिए डिलीट कर देगा। इसे वापस नहीं लाया जा सकता।</string>
     <string name="cat_cannot_delete">यह कैटेगरी डिलीट नहीं की जा सकती।</string>
     <string name="sort_custom">कस्टम क्रम</string>
+    <string name="set_amoled_black">AMOLED शुद्ध काला</string>
+    <string name="set_amoled_sub">डार्क मोड में शुद्ध काली सतह</string>
+    <string name="set_accent_color">एक्सेंट रंग</string>
+    <string name="accent_dynamic">डायनामिक</string>
+    <string name="accent_blue">नीला</string>
+    <string name="accent_teal">टील</string>
+    <string name="accent_green">हरा</string>
+    <string name="accent_purple">बैंगनी</string>
+    <string name="accent_saffron">केसरिया</string>
+    <string name="accent_rose">गुलाबी</string>
+    <string name="set_live_preview">लाइव प्रीव्यू</string>
+    <string name="preview_sample_cmd">गिट स्टेटस</string>
+    <string name="preview_sample_sub">24 आइटम</string>
+    <string name="preview_chip">कॉपी</string>
+    <string name="preview_action">डालें</string>
 </resources>

@@ -38,6 +38,61 @@
 
     <style name="Theme.CK.Keyboard" parent="Theme.CK" />
 
+    <!-- 6 Studio Accent Overlays (Light) -->
+    <style name="ThemeOverlay.CK.Blue" parent="">
+        <item name="colorPrimary">#1565C0</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D6E4FF</item>
+        <item name="colorOnPrimaryContainer">#001B3E</item>
+        <item name="colorSecondary">#1565C0</item>
+        <item name="colorSecondaryContainer">#D6E4FF</item>
+        <item name="colorOnSecondaryContainer">#001B3E</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Teal" parent="" />
+
+    <style name="ThemeOverlay.CK.Green" parent="">
+        <item name="colorPrimary">#2E7D32</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#D3EED5</item>
+        <item name="colorOnPrimaryContainer">#002107</item>
+        <item name="colorSecondary">#2E7D32</item>
+        <item name="colorSecondaryContainer">#D3EED5</item>
+        <item name="colorOnSecondaryContainer">#002107</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Purple" parent="">
+        <item name="colorPrimary">#674FA3</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#E9DDFF</item>
+        <item name="colorOnPrimaryContainer">#22005D</item>
+        <item name="colorSecondary">#674FA3</item>
+        <item name="colorSecondaryContainer">#E9DDFF</item>
+        <item name="colorOnSecondaryContainer">#22005D</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Saffron" parent="">
+        <item name="colorPrimary">#B24B00</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFE0C7</item>
+        <item name="colorOnPrimaryContainer">#3A1400</item>
+        <item name="colorSecondary">#B24B00</item>
+        <item name="colorSecondaryContainer">#FFE0C7</item>
+        <item name="colorOnSecondaryContainer">#3A1400</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Rose" parent="">
+        <item name="colorPrimary">#AD1457</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#FFD9E4</item>
+        <item name="colorOnPrimaryContainer">#3E001D</item>
+        <item name="colorSecondary">#AD1457</item>
+        <item name="colorSecondaryContainer">#FFD9E4</item>
+        <item name="colorOnSecondaryContainer">#3E001D</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Amoled" parent="" />
+
     <!-- v2.0 Rule 8: Bilingual & Multi-Script Typography Lock (identical size/lineHeight, no font padding) -->
     <style name="TextAppearance.CK.TitleLarge" parent="TextAppearance.Material3.TitleLarge">
         <item name="android:textSize">20sp</item>

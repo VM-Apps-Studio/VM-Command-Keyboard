@@ -298,4 +298,19 @@
     <string name="cat_delete_all_confirm">This permanently deletes the category together with its %1$s commands. It cannot be undone.</string>
     <string name="cat_cannot_delete">This category cannot be deleted.</string>
     <string name="sort_custom">Custom Order</string>
+    <string name="set_amoled_black">AMOLED Pure Black</string>
+    <string name="set_amoled_sub">Pure black surfaces in Dark mode</string>
+    <string name="set_accent_color">Accent Color</string>
+    <string name="accent_dynamic">Dynamic</string>
+    <string name="accent_blue">Blue</string>
+    <string name="accent_teal">Teal</string>
+    <string name="accent_green">Green</string>
+    <string name="accent_purple">Purple</string>
+    <string name="accent_saffron">Saffron</string>
+    <string name="accent_rose">Rose</string>
+    <string name="set_live_preview">Live Preview</string>
+    <string name="preview_sample_cmd">git status</string>
+    <string name="preview_sample_sub">24 items</string>
+    <string name="preview_chip">Copy</string>
+    <string name="preview_action">Insert</string>
 </resources>

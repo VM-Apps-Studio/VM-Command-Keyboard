@@ -13,7 +13,6 @@ import androidx.lifecycle.lifecycleScope
 import com.google.android.material.chip.Chip
 import com.google.android.material.chip.ChipGroup
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.snackbar.Snackbar
 import com.google.android.material.textfield.TextInputEditText
 import com.google.android.material.textfield.TextInputLayout
@@ -34,6 +33,7 @@ import com.kaushal.commandkeyboard.ui.common.MONO
 import com.kaushal.commandkeyboard.ui.common.TextRole
 import com.kaushal.commandkeyboard.ui.common.button
 import com.kaushal.commandkeyboard.ui.common.color
+import com.kaushal.commandkeyboard.ui.common.TonalSwitchRow
 import com.kaushal.commandkeyboard.ui.common.dp
 import com.kaushal.commandkeyboard.ui.common.softInput
 import com.kaushal.commandkeyboard.ui.common.styleTonalChip
@@ -67,10 +67,10 @@ class EditorActivity : BaseActivity() {
     private lateinit var categoryError: TextView
     private lateinit var tagsInput: TextInputEditText
     private lateinit var noteInput: TextInputEditText
-    private lateinit var favSwitch: MaterialSwitch
-    private lateinit var sensitiveSwitch: MaterialSwitch
-    private lateinit var varsSwitch: MaterialSwitch
-    private lateinit var enterSwitch: MaterialSwitch
+    private lateinit var favSwitch: TonalSwitchRow
+    private lateinit var sensitiveSwitch: TonalSwitchRow
+    private lateinit var varsSwitch: TonalSwitchRow
+    private lateinit var enterSwitch: TonalSwitchRow
     private lateinit var saveButton: View
     private lateinit var body: LinearLayout
     private var ignoreEnterSwitch = false
@@ -129,9 +129,7 @@ class EditorActivity : BaseActivity() {
 
     private fun section(label: Int) = text(this, label, TextRole.TITLE).also { body.addView(it, lp().margins(this, top = 16, bottom = 4)) }
 
-    private fun switch(label: Int): MaterialSwitch = MaterialSwitch(this).apply {
-        setText(label); minHeight = dp(48); includeFontPadding = false
-    }.also { body.addView(it, lp()) }
+    private fun switch(label: Int): TonalSwitchRow = TonalSwitchRow(this, label).also { body.addView(it, lp()) }
 
     private fun buildForm() {
         input(R.string.field_title).let { (l, e) -> titleLayout = l; titleInput = e; body.addView(l, lp().margins(this, top = 8)) }

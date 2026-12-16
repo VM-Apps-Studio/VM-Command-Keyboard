@@ -11,6 +11,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.appbar.MaterialToolbar
 import com.kaushal.commandkeyboard.R
+import com.kaushal.commandkeyboard.ckApp
+import com.kaushal.commandkeyboard.settings.AppearanceManager
 
 /** Shared screen frame: toolbar + content, edge-to-edge insets handled once. */
 abstract class BaseActivity : AppCompatActivity() {
@@ -18,13 +20,14 @@ abstract class BaseActivity : AppCompatActivity() {
     lateinit var contentFrame: FrameLayout
 
     protected fun setScreen(@StringRes title: Int, showBack: Boolean, content: View) {
+        val bg = themeColor(android.R.attr.colorBackground)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(color(R.color.ck_background))
+            setBackgroundColor(bg)
         }
         toolbar = MaterialToolbar(this).apply {
             setTitle(title)
-            setBackgroundColor(color(R.color.ck_background))
+            setBackgroundColor(bg)
             // Compact header: 52dp instead of 64dp, title on the left, actions on the right.
             minimumHeight = dp(52)
             setTitleTextAppearance(this@BaseActivity, R.style.TextAppearance_CK_TitleLarge)
@@ -47,6 +50,7 @@ abstract class BaseActivity : AppCompatActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        AppearanceManager.applyActivityTheme(this, ckApp.settings)
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
     }

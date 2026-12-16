@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 6 Studio Accent Overlays (Dark) -->
+    <style name="ThemeOverlay.CK.Blue" parent="">
+        <item name="colorPrimary">#9ECAFF</item>
+        <item name="colorOnPrimary">#003258</item>
+        <item name="colorPrimaryContainer">#00497D</item>
+        <item name="colorOnPrimaryContainer">#D6E4FF</item>
+        <item name="colorSecondary">#9ECAFF</item>
+        <item name="colorSecondaryContainer">#00497D</item>
+        <item name="colorOnSecondaryContainer">#D6E4FF</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Teal" parent="" />
+
+    <style name="ThemeOverlay.CK.Green" parent="">
+        <item name="colorPrimary">#9BD59D</item>
+        <item name="colorOnPrimary">#00390F</item>
+        <item name="colorPrimaryContainer">#14521B</item>
+        <item name="colorOnPrimaryContainer">#D3EED5</item>
+        <item name="colorSecondary">#9BD59D</item>
+        <item name="colorSecondaryContainer">#14521B</item>
+        <item name="colorOnSecondaryContainer">#D3EED5</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Purple" parent="">
+        <item name="colorPrimary">#CFBCFF</item>
+        <item name="colorOnPrimary">#381E72</item>
+        <item name="colorPrimaryContainer">#4F378B</item>
+        <item name="colorOnPrimaryContainer">#E9DDFF</item>
+        <item name="colorSecondary">#CFBCFF</item>
+        <item name="colorSecondaryContainer">#4F378B</item>
+        <item name="colorOnSecondaryContainer">#E9DDFF</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Saffron" parent="">
+        <item name="colorPrimary">#FFB784</item>
+        <item name="colorOnPrimary">#522300</item>
+        <item name="colorPrimaryContainer">#763400</item>
+        <item name="colorOnPrimaryContainer">#FFE0C7</item>
+        <item name="colorSecondary">#FFB784</item>
+        <item name="colorSecondaryContainer">#763400</item>
+        <item name="colorOnSecondaryContainer">#FFE0C7</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Rose" parent="">
+        <item name="colorPrimary">#FFAFCE</item>
+        <item name="colorOnPrimary">#650033</item>
+        <item name="colorPrimaryContainer">#8E004A</item>
+        <item name="colorOnPrimaryContainer">#FFD9E4</item>
+        <item name="colorSecondary">#FFAFCE</item>
+        <item name="colorSecondaryContainer">#8E004A</item>
+        <item name="colorOnSecondaryContainer">#FFD9E4</item>
+    </style>
+
+    <style name="ThemeOverlay.CK.Amoled" parent="">
+        <item name="android:colorBackground">#000000</item>
+        <item name="android:windowBackground">#000000</item>
+        <item name="android:statusBarColor">#000000</item>
+        <item name="android:navigationBarColor">#000000</item>
+        <item name="colorSurface">#0A0A0A</item>
+        <item name="colorSurfaceContainerLowest">#000000</item>
+        <item name="colorSurfaceContainerLow">#0C0C0C</item>
+        <item name="colorSurfaceContainer">#141414</item>
+        <item name="colorSurfaceContainerHigh">#1E1E1E</item>
+        <item name="colorSurfaceContainerHighest">#282828</item>
+    </style>
+</resources>
