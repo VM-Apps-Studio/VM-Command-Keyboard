@@ -1,0 +1,117 @@
+name: Publish Release to vm-app-releases
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout app repo
+        uses: actions/checkout@v6
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Make gradlew executable
+        run: chmod +x ./gradlew
+
+      - name: Read versionCode and versionName
+        id: ver
+        run: |
+          VC=$(grep -E '^\s*versionCode\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*=\s*([0-9]+).*/\1/')
+          VN=$(grep -E '^\s*versionName\s*=' app/build.gradle.kts | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "version_code=${VC}" >> "$GITHUB_OUTPUT"
+          echo "version_name=${VN}" >> "$GITHUB_OUTPUT"
+          echo "Detected version: ${VN} (code ${VC})"
+
+      - name: Build APK
+        run: ./gradlew --no-daemon :app:assembleDebug
+
+      - name: Prepare APK asset
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/VM-Command-Keyboard-v${{ steps.ver.outputs.version_name }}.apk"
+
+      - name: Checkout shared releases repo
+        uses: actions/checkout@v6
+        with:
+          repository: VM-Apps-Studio/vm-app-releases
+          token: ${{ secrets.RELEASES_TOKEN }}
+          path: releases-repo
+
+      - name: Upload APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          TAG="VM-Command-Keyboard-v${{ steps.ver.outputs.version_name }}"
+          ASSET="dist/VM-Command-Keyboard-v${{ steps.ver.outputs.version_name }}.apk"
+          REPO="VM-Apps-Studio/vm-app-releases"
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$ASSET" --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" "$ASSET" --repo "$REPO" \
+              --title "VM Command Keyboard v${{ steps.ver.outputs.version_name }}" \
+              --notes "Automated release for VM-Command-Keyboard (versionCode ${{ steps.ver.outputs.version_code }})."
+          fi
+
+      - name: Update versions.json in vm-app-releases
+        run: |
+          python3 - << 'PYEOF'
+          import json, os, datetime
+
+          path = "releases-repo/versions.json"
+          data = {}
+          if os.path.exists(path):
+              try:
+                  with open(path, "r", encoding="utf-8") as f:
+                      data = json.load(f)
+              except Exception:
+                  data = {}
+
+          vc = int("${{ steps.ver.outputs.version_code }}")
+          vn = "${{ steps.ver.outputs.version_name }}"
+          app_key = "VM-Command-Keyboard"
+          tag = f"{app_key}-v{vn}"
+          apk_name = f"{app_key}-v{vn}.apk"
+
+          entry = {
+              "appKey": app_key,
+              "versionCode": vc,
+              "versionName": vn,
+              "apkUrl": f"https://github.com/VM-Apps-Studio/vm-app-releases/releases/download/{tag}/{apk_name}",
+              "releaseUrl": f"https://github.com/VM-Apps-Studio/vm-app-releases/releases/tag/{tag}",
+              "updatedAt": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          }
+          data[app_key] = entry
+
+          with open(path, "w", encoding="utf-8") as f:
+              json.dump(data, f, indent=2, ensure_ascii=False)
+              f.write("\n")
+          print("Updated versions.json:", json.dumps(entry))
+          PYEOF
+
+      - name: Commit and push versions.json
+        working-directory: releases-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add versions.json
+          if git diff --cached --quiet; then
+            echo "No changes to versions.json"
+          else
+            git commit -m "chore(release): VM-Command-Keyboard v${{ steps.ver.outputs.version_name }} (code ${{ steps.ver.outputs.version_code }})"
+            git push origin HEAD:main
+          fi

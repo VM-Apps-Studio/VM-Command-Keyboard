@@ -95,7 +95,7 @@ val verifyMergedManifest by tasks.registering {
         }.files
         check(manifests.isNotEmpty()) { "No merged manifest found" }
         val forbidden = listOf(
-            "android.permission.INTERNET", "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.READ_EXTERNAL_STORAGE",
             "android.permission.WRITE_EXTERNAL_STORAGE", "android.permission.MANAGE_EXTERNAL_STORAGE",
             "android.permission.ACCESS_NETWORK_STATE"
         )

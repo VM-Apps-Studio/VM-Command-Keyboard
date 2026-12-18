@@ -313,4 +313,16 @@
     <string name="preview_sample_sub">24 items</string>
     <string name="preview_chip">Copy</string>
     <string name="preview_action">Insert</string>
+    <string name="update_check_title">Check for Updates</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_available_title">Update Available</string>
+    <string name="update_available_body">Current version: %1$s
+New version: %2$s</string>
+    <string name="update_download_install">Download &amp; Install</string>
+    <string name="update_downloading">Downloading update…</string>
+    <string name="update_downloading_pct">Downloading update… %1$d%%</string>
+    <string name="update_up_to_date">You are on the latest version (%1$s).</string>
+    <string name="update_error">Could not check or download update. Please try again.</string>
+    <string name="update_install_permission">Allow installing unknown apps to install this update.</string>
+    <string name="update_open_settings">Open Settings</string>
 </resources>

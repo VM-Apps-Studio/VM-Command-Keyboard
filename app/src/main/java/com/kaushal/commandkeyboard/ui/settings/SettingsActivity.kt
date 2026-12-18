@@ -47,6 +47,7 @@ import com.kaushal.commandkeyboard.ui.common.themeColor
 import com.kaushal.commandkeyboard.ui.common.vertical
 import com.kaushal.commandkeyboard.ui.importexport.ImportExportActivity
 import com.kaushal.commandkeyboard.ui.onboarding.OnboardingActivity
+import com.kaushal.commandkeyboard.update.AppUpdateChecker
 import kotlinx.coroutines.launch
 
 class SettingsActivity : BaseActivity() {
@@ -157,6 +158,9 @@ class SettingsActivity : BaseActivity() {
             addView(button(this@SettingsActivity, R.string.screen_about, ButtonStyle.OUTLINED) {
                 startActivity(Intent(this@SettingsActivity, AboutActivity::class.java))
             }, lp())
+            addView(button(this@SettingsActivity, R.string.update_check_title, ButtonStyle.OUTLINED) {
+                AppUpdateChecker.checkForUpdates(this@SettingsActivity, body)
+            }, lp().margins(this@SettingsActivity, top = 8))
         }, lp())
 
         header(R.string.set_danger)

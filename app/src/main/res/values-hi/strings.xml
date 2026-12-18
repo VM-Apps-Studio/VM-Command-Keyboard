@@ -313,4 +313,16 @@
     <string name="preview_sample_sub">24 आइटम</string>
     <string name="preview_chip">कॉपी</string>
     <string name="preview_action">डालें</string>
+    <string name="update_check_title">अपडेट जांचें</string>
+    <string name="update_checking">अपडेट जांचे जा रहे हैं…</string>
+    <string name="update_available_title">नया अपडेट उपलब्ध है</string>
+    <string name="update_available_body">वर्तमान संस्करण: %1$s
+नया संस्करण: %2$s</string>
+    <string name="update_download_install">डाउनलोड और इंस्टॉल करें</string>
+    <string name="update_downloading">अपडेट डाउनलोड हो रहा है…</string>
+    <string name="update_downloading_pct">अपडेट डाउनलोड हो रहा है… %1$d%%</string>
+    <string name="update_up_to_date">आपके पास नवीनतम संस्करण (%1$s) है।</string>
+    <string name="update_error">अपडेट जांचा या डाउनलोड नहीं हो सका। कृपया पुनः प्रयास करें।</string>
+    <string name="update_install_permission">अपडेट इंस्टॉल करने के लिए इस ऐप को इंस्टॉल अनुमति दें।</string>
+    <string name="update_open_settings">सेटिंग्स खोलें</string>
 </resources>
